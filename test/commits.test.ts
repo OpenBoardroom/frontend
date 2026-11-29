@@ -204,13 +204,13 @@ describe("fetchRecentCommits", () => {
 describe("firstLine", () => {
   it("takes the first line", () =>
     expect(firstLine("fix\n\nbody")).toBe("fix"));
-  it("truncates to 100 characters with an ellipsis", () => {
+  it("truncates to 60 characters with an ellipsis", () => {
     const out = firstLine("a".repeat(300));
-    expect([...out]).toHaveLength(100);
+    expect([...out]).toHaveLength(60);
     expect(out.endsWith("…")).toBe(true);
   });
   it("leaves a line of exactly max length alone", () =>
-    expect(firstLine("a".repeat(100))).toBe("a".repeat(100)));
+    expect(firstLine("a".repeat(60))).toBe("a".repeat(60)));
   it("handles empty and whitespace-only messages", () => {
     expect(firstLine("")).toBe("(no message)");
     expect(firstLine("\n\nbody")).toBe("(no message)");

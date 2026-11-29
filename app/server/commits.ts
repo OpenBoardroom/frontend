@@ -104,7 +104,7 @@ export async function fetchRecentCommits(opts: {
 }
 
 /** First line of a commit message, truncated to `max` characters with an ellipsis. */
-export function firstLine(message: string, max = 100): string {
+export function firstLine(message: string, max = 60): string {
   const line = (message.split("\n")[0] ?? "").trim();
   if (line === "") return "(no message)";
   const chars = [...line];
