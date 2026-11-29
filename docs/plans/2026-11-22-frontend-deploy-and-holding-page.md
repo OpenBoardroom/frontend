@@ -30,7 +30,7 @@
 
 1. **GitHub down, slow, or rate-limited** (403 or 429, non-JSON body, or more than 3 s): the page still returns 200 and the panel shows the fallback. Tests in Task 3.
 2. **One repo fails, the other succeeds:** show the commits that did load, not the fallback. Test in Task 3.
-3. **Hostile or odd commit messages** (HTML, multiple lines, 300 characters, empty): show the first line only, truncated to 100 characters with "…", rendered as text. Tests in Task 3; the Playwright check in Task 6.
+3. **Hostile or odd commit messages** (HTML, multiple lines, 300 characters, empty): show the first line only, truncated to 60 characters with "…", rendered as text. Tests in Task 3; the Playwright check in Task 6.
 4. **Host variants** (`BRDRMR.ORG`, `brdrmr.org:443`, `brdrmr.org.` with a trailing dot, encoded paths like `/a%20b?x=1&y=2`): all redirect correctly, and unknown hosts (`*.workers.dev` previews, `localhost`) are served, not redirected. Tests in Task 2.
 5. **Phone width (360 px):** no horizontal page scroll; the vote bar and its legend wrap. Playwright test in Task 6.
 
@@ -129,7 +129,7 @@ export function relativeTime(iso: string, now: Date): string; // "just now", "5 
   - `uses apiBase when given`: requests go to `http://localhost:8788/repos/OpenBoardroom/frontend/commits?per_page=5`.
   - `one repo failing still returns the other repo's commits`: frontend returns 500, so the result has `status: "ok"` with only backend commits.
   - `all repos failing gives unavailable`: test each of 403, 429, a non-JSON body, a JSON body that isn't an array, a thrown network error, and a request that never resolves (aborted at 3 s by `AbortSignal.timeout(3000)`; use fake timers).
-  - `firstLine`: `"fix\n\nbody"` → `"fix"`; a 300-character line → 100 characters ending in `"…"`; `""` → `"(no message)"`; `"<b>x</b>"` is returned unchanged (escaping is React's job; Task 6 checks it).
+  - `firstLine`: `"fix\n\nbody"` → `"fix"`; a 300-character line → 60 characters ending in `"…"`; `""` → `"(no message)"`; `"<b>x</b>"` is returned unchanged (escaping is React's job; Task 6 checks it).
   - `relativeTime` at each boundary: 30 s, 5 min, 3 h, 2 d, and 10 d (`"Nov 3, 2026"` format, `en-US`, UTC).
 - [ ] **Step 2: Run them.** `pnpm test test/commits.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Fetch both repos in parallel with `Promise.allSettled`. Validate each response's shape and drop invalid items, without throwing. Return `unavailable` only when no repo yields any commits.
