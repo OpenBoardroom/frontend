@@ -16,6 +16,9 @@ export function ExternalLink({
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
+      {/* Warns screen-reader users of the new tab. The space is inside the
+          hidden text so the visible underline doesn't end in a gap. */}
+      <span className="visually-hidden">{" (opens in a new tab)"}</span>
     </a>
   );
 }
