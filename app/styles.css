@@ -63,18 +63,6 @@ summary:focus-visible {
   padding: 24px 16px 48px;
 }
 
-.masthead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.masthead h1 {
-  margin: 0;
-  font-size: 1.6rem;
-  line-height: 1.2;
-}
-
 .logo {
   flex: none;
 }
