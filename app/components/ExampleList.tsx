@@ -6,14 +6,10 @@ import {
   type Holder,
 } from "~/content/examples";
 import { formatPct, type HolderGroup, holderGroups } from "~/lib/vote-bar";
+import { ExternalLink } from "./ExternalLink";
 import { PowerBar, Swatch, VoteBar } from "./VoteBar";
 
 const count = (n: number) => n.toLocaleString("en-US");
-
-// Same-tab links, like every other link on the page.
-function SourceLink({ href, children }: { href: string; children: string }) {
-  return <a href={href}>{children}</a>;
-}
 
 function Notes({ lines }: { lines: string[] }) {
   return (
@@ -74,7 +70,7 @@ function Facts({ e }: { e: Example }) {
                 {e.sources.map((s, i) => (
                   <span key={s.href + s.label}>
                     {i > 0 ? " · " : null}
-                    <SourceLink href={s.href}>{s.label}</SourceLink>
+                    <ExternalLink href={s.href}>{s.label}</ExternalLink>
                   </span>
                 ))}
               </td>
@@ -130,7 +126,7 @@ function VoteLine({ holder, e }: { holder: Holder; e: Example }) {
       {npx ? (
         <>
           {" · "}
-          <SourceLink href={npx.href}>N-PX</SourceLink>
+          <ExternalLink href={npx.href}>N-PX</ExternalLink>
         </>
       ) : null}
     </>
