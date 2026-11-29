@@ -85,6 +85,7 @@ test("external links open in a new tab; on-site links stay in this one", async (
       href: a.getAttribute("href") ?? "",
       target: a.getAttribute("target"),
       rel: a.getAttribute("rel"),
+      text: a.textContent ?? "",
     })),
   );
   const external = links.filter((l) => /^https?:\/\//.test(l.href));
@@ -95,10 +96,16 @@ test("external links open in a new tab; on-site links stay in this one", async (
       target: "_blank",
       rel: "noopener noreferrer",
     });
+    // Screen readers announce the new tab; sighted readers see no extra text.
+    expect(l.text, l.href).toMatch(/\S \(opens in a new tab\)$/);
   }
   for (const l of links.filter((l) => !/^https?:\/\//.test(l.href))) {
     expect(l.target, l.href).toBeNull();
+    expect(l.text, l.href).not.toContain("opens in a new tab");
   }
+  await expect(
+    page.locator("a[target=_blank] .visually-hidden").first(),
+  ).toHaveText("(opens in a new tab)");
 });
 
 test("phone width", async ({ page }) => {
