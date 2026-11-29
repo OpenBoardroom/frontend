@@ -59,9 +59,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   useVisibleRevalidation();
   return (
     <div className="page">
-      <header className="masthead">
-        <h1>{ABOUT.title}</h1>
-      </header>
       <div className="layout">
         <main>
           <AboutSection />
