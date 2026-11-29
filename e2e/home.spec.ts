@@ -73,6 +73,34 @@ test("redirect host", async ({ request }) => {
   expect(response.headers().location).toBe("https://openboardroom.org/x?y=1");
 });
 
+test("external links open in a new tab; on-site links stay in this one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const summary of await page.locator("details.item > summary").all()) {
+    await summary.click();
+  }
+  const links = await page.locator("a[href]").evaluateAll((as) =>
+    as.map((a) => ({
+      href: a.getAttribute("href") ?? "",
+      target: a.getAttribute("target"),
+      rel: a.getAttribute("rel"),
+    })),
+  );
+  const external = links.filter((l) => /^https?:\/\//.test(l.href));
+  // Guard: the page has source, citation, and commit links to check.
+  expect(external.length).toBeGreaterThan(10);
+  for (const l of external) {
+    expect(l, l.href).toMatchObject({
+      target: "_blank",
+      rel: "noopener noreferrer",
+    });
+  }
+  for (const l of links.filter((l) => !/^https?:\/\//.test(l.href))) {
+    expect(l.target, l.href).toBeNull();
+  }
+});
+
 test("phone width", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");

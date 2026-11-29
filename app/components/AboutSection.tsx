@@ -7,6 +7,7 @@ import {
   type Source,
 } from "~/content/about";
 import { ExampleList } from "./ExampleList";
+import { ExternalLink } from "./ExternalLink";
 
 const CITATION = /^\[(\d+)\]$/;
 
@@ -24,7 +25,7 @@ function InlinePart({ part }: { part: Inline }): ReactNode {
         </sup>
       );
     }
-    return <a href={part.href}>{part.text}</a>;
+    return <ExternalLink href={part.href}>{part.text}</ExternalLink>;
   }
   if ("strong" in part) return <strong>{part.text}</strong>;
   return <em>{part.text}</em>;
@@ -89,7 +90,7 @@ function Sources() {
             <ul>
               {entries.map((s) => (
                 <li key={s.text}>
-                  <a href={s.href}>{s.text}</a>
+                  <ExternalLink href={s.href}>{s.text}</ExternalLink>
                 </li>
               ))}
             </ul>

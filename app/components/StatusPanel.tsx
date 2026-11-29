@@ -1,5 +1,6 @@
 import { MILESTONES, type Milestone } from "~/content/milestones";
 import { type CommitFeed, firstLine, relativeTime } from "~/server/commits";
+import { ExternalLink } from "./ExternalLink";
 
 const STATUS: Record<Milestone["status"], { mark: string; label: string }> = {
   done: { mark: "✓", label: "Done" },
@@ -12,9 +13,9 @@ function RecentWork({ feed }: { feed: CommitFeed }) {
   if (feed.status === "unavailable") {
     return (
       <p className="muted">
-        <a href="https://github.com/OpenBoardroom">
+        <ExternalLink href="https://github.com/OpenBoardroom">
           Recent work is unavailable right now
-        </a>
+        </ExternalLink>
       </p>
     );
   }
@@ -25,7 +26,7 @@ function RecentWork({ feed }: { feed: CommitFeed }) {
         <li key={c.url}>
           <span className="repo">{c.repo}</span>{" "}
           {/* Commit text is untrusted: rendered as JSX text only. */}
-          <a href={c.url}>{firstLine(c.message)}</a>{" "}
+          <ExternalLink href={c.url}>{firstLine(c.message)}</ExternalLink>{" "}
           {/* Server and browser clocks differ by the time it takes to load. */}
           <time className="muted" dateTime={c.date} suppressHydrationWarning>
             {relativeTime(c.date, now)}
