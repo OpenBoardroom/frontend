@@ -1,5 +1,6 @@
+import { Link } from "react-router";
 import { MILESTONES } from "~/content/milestones";
-import { STATUS_LABEL, STATUS_MARK } from "~/lib/roadmap";
+import { progress, STATUS_MARK } from "~/lib/roadmap";
 import { type CommitFeed, firstLine, relativeTime } from "~/server/commits";
 import { ExternalLink } from "./ExternalLink";
 
@@ -31,26 +32,44 @@ function RecentWork({ feed }: { feed: CommitFeed }) {
   );
 }
 
+// The full timeline lives on /roadmap; the panel shows only where we are.
+const PROGRESS = progress(MILESTONES);
+
+function ProgressStrip() {
+  const { done, total, current, summary } = PROGRESS;
+  return (
+    <div className="strip">
+      {/* Marks and bar repeat the sentence below for sighted readers. */}
+      <p className="strip-marks" aria-hidden="true">
+        {MILESTONES.map((m) => (
+          <span key={m.title} className={`strip-mark strip-${m.status}`}>
+            {STATUS_MARK[m.status]}
+          </span>
+        ))}
+      </p>
+      <div className="strip-bar" aria-hidden="true">
+        <div
+          className="strip-fill"
+          style={{ width: `${(done / total) * 100}%` }}
+        />
+      </div>
+      <p className="visually-hidden">{summary}</p>
+      <p className="strip-now" aria-hidden="true">
+        <span className="strip-title">Now: {current.title}</span>
+        <span className="strip-when">{current.when}</span>
+      </p>
+      <p className="strip-link">
+        <Link to="/roadmap">Full roadmap →</Link>
+      </p>
+    </div>
+  );
+}
+
 export function StatusPanel({ feed }: { feed: CommitFeed }) {
   return (
     <aside className="status" aria-labelledby="status-heading">
       <h2 id="status-heading">Status</h2>
-      <ol className="milestones">
-        {MILESTONES.map((m) => (
-          <li key={m.title} className={`ms ms-${m.status}`}>
-            <span className="ms-mark" aria-hidden="true">
-              {STATUS_MARK[m.status]}
-            </span>
-            <div>
-              <p className="ms-title">{m.title}</p>
-              <p className="ms-detail">{m.why}</p>
-              <p className="ms-status">
-                {STATUS_LABEL[m.status]} · {m.when}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <ProgressStrip />
       <h3>Recent work</h3>
       <RecentWork feed={feed} />
     </aside>

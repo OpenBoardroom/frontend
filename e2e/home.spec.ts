@@ -19,7 +19,9 @@ test("renders the About sections, the status panel, and three collapsed examples
   for (const name of HEADINGS) {
     await expect(page.getByRole("heading", { name })).toBeVisible();
   }
-  await expect(page.locator("aside")).toContainText("Foundations");
+  await expect(page.locator("aside")).toContainText(
+    "Public site with real ballot items",
+  );
   const examples = page.locator("details.item");
   await expect(examples).toHaveCount(3);
   for (const example of await examples.all()) {
@@ -125,4 +127,39 @@ test.describe("without JavaScript", () => {
     await first.locator("> summary").click();
     await expect(first).toHaveAttribute("open", /.*/);
   });
+});
+
+test("the status panel is a progress strip that links to the roadmap", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const panel = page.getByRole("complementary", { name: "Status" });
+  await expect(
+    panel.getByText("Now: Public site with real ballot items", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("before the 2027 proxy season", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("link", { name: /Full roadmap/ }),
+  ).toHaveAttribute("href", "/roadmap");
+  await expect(panel.locator("ol.milestones")).toHaveCount(0);
+  await expect(
+    panel.getByRole("heading", { name: "Recent work" }),
+  ).toBeVisible();
+});
+
+test("the strip reads as one sentence", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("complementary", { name: "Status" });
+  const summary = panel.getByText(
+    "3 of 6 milestones done. Now: Public site with real ballot items, before the 2027 proxy season.",
+    { exact: true },
+  );
+  await expect(summary).toBeAttached();
+  await expect(summary).toHaveClass(/visually-hidden/);
+  for (const hidden of await panel.locator(".strip-marks, .strip-bar").all()) {
+    await expect(hidden).toHaveAttribute("aria-hidden", "true");
+  }
+  await expect(panel.locator(".strip-marks, .strip-bar")).toHaveCount(2);
 });
