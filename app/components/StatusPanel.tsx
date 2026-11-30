@@ -1,13 +1,7 @@
-import { MILESTONES, type Milestone } from "~/content/milestones";
+import { MILESTONES } from "~/content/milestones";
+import { STATUS_LABEL, STATUS_MARK } from "~/lib/roadmap";
 import { type CommitFeed, firstLine, relativeTime } from "~/server/commits";
 import { ExternalLink } from "./ExternalLink";
-
-const STATUS: Record<Milestone["status"], { mark: string; label: string }> = {
-  done: { mark: "✓", label: "Done" },
-  "in-progress": { mark: "●", label: "In progress" },
-  next: { mark: "○", label: "Next" },
-  later: { mark: "·", label: "Later" },
-};
 
 function RecentWork({ feed }: { feed: CommitFeed }) {
   if (feed.status === "unavailable") {
@@ -45,14 +39,13 @@ export function StatusPanel({ feed }: { feed: CommitFeed }) {
         {MILESTONES.map((m) => (
           <li key={m.title} className={`ms ms-${m.status}`}>
             <span className="ms-mark" aria-hidden="true">
-              {STATUS[m.status].mark}
+              {STATUS_MARK[m.status]}
             </span>
             <div>
               <p className="ms-title">{m.title}</p>
-              {m.detail ? <p className="ms-detail">{m.detail}</p> : null}
+              <p className="ms-detail">{m.why}</p>
               <p className="ms-status">
-                {STATUS[m.status].label}
-                {m.date ? ` · ${m.date}` : null}
+                {STATUS_LABEL[m.status]} · {m.when}
               </p>
             </div>
           </li>
