@@ -6,12 +6,17 @@ The public website for [OpenBoardroom](https://openboardroom.org): a React Route
 
 | Route      | What it shows                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `/`        | About: the mission, how it works, three example proposals, and the status panel (milestones and recent commits)        |
+| `/`        | About: the mission, how it works, three example proposals, and the status panel (a progress strip and recent commits)  |
 | `/ballot`  | Ballot: in development. It will show the items on S&P 100 companies' upcoming ballots                                  |
 | `/explore` | Explore: in development. The search box in the bar sends `/explore?q=…`; the page echoes the query until search exists |
+| `/roadmap` | Roadmap: every milestone, why it matters, and when, by proxy season                                                    |
 | `/season`  | Redirects permanently to `/ballot`, the view's first address                                                           |
 
-Every page has the bar (`app/components/SiteHeader.tsx`): About, Ballot, Explore, and search, with a `<details>` menu on phones. It works without JavaScript. Page copy lives in `app/content/`. This season and Explore wait on the site reading the database (Hyperdrive and a Cloudflare Tunnel, as the read-only `web_ro` role), which is a separate project.
+Every page has the bar (`app/components/SiteHeader.tsx`): About, Ballot, Explore, Roadmap, and search, with a `<details>` menu on phones. It works without JavaScript.
+
+### Milestones
+
+The roadmap and the status panel read one list, `app/content/milestones.ts`, edited by PR. Each milestone has a title, a status (`done`, `in-progress`, `next`, `later`), a sentence or two on why it matters to supporters and shareholders, and when. A done milestone gives its month and year ("November 2026"); a future one gives a proxy season ("before the 2027 proxy season", "during the 2027 season") or "later", never a date. `pnpm test` enforces that rule and that exactly one milestone is in progress. Copy is checked against the handbook's content-neutrality rules: it describes the organization's work and names no company. Page copy lives in `app/content/`. This season and Explore wait on the site reading the database (Hyperdrive and a Cloudflare Tunnel, as the read-only `web_ro` role), which is a separate project.
 
 ## Commands
 

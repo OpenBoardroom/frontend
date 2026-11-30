@@ -10,11 +10,12 @@ export const NAV_LINKS: readonly NavLink[] = [
   { label: "About", to: "/" },
   { label: "Ballot", to: "/ballot" },
   { label: "Explore", to: "/explore" },
+  { label: "Roadmap", to: "/roadmap" },
 ];
 
 export const SEARCH_LABEL = "Search proposals";
 
-export const PAGES: { ballot: Page; explore: Page } = {
+export const PAGES: { ballot: Page; explore: Page; roadmap: Page } = {
   ballot: {
     title: "Ballot",
     description:
@@ -25,4 +26,12 @@ export const PAGES: { ballot: Page; explore: Page } = {
     description:
       "Browse and search ballot items by company, topic, and who put them forward. This view is in development.",
   },
+  // Spec 2026-11-29-roadmap-page-design.md.
+  roadmap: {
+    title: "Roadmap",
+    description:
+      "What OpenBoardroom is building, why each step matters to shareholders, and when, by proxy season.",
+  },
 };
+
+export const ROADMAP_INTRO = "What we're building, why it matters, and when.";

@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-const PAGES = ["/", "/ballot", "/explore"];
-const LINKS = ["About", "Ballot", "Explore"];
+const PAGES = ["/", "/ballot", "/explore", "/roadmap"];
+const LINKS = ["About", "Ballot", "Explore", "Roadmap"];
 
 async function expectBar(page: Page) {
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -98,4 +98,42 @@ test("with JavaScript on, the phone menu closes after a link is chosen", async (
   await menu.getByRole("link", { name: "Ballot" }).click();
   await expect(page).toHaveURL(/\/ballot$/);
   await expect(menu).not.toHaveAttribute("open", /.*/);
+});
+
+test("the top bar links to the roadmap, in order, and marks it current", async ({
+  page,
+}) => {
+  await page.goto("/roadmap");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const names = await nav
+    .locator(".nav-inline a")
+    .evaluateAll((links) => links.map((a) => a.textContent?.trim()));
+  expect(names).toEqual(LINKS);
+  await expect(nav.getByRole("link", { name: "Roadmap" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("the phone menu holds the roadmap link, without JavaScript", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 800 },
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  const menu = page.locator("details.nav-menu");
+  await menu.locator("summary").click();
+  await menu.getByRole("link", { name: "Roadmap" }).click();
+  await expect(page).toHaveURL(/\/roadmap$/);
+  await context.close();
+});
+
+test("the roadmap fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/roadmap");
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(360);
 });

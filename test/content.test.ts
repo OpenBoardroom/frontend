@@ -7,6 +7,7 @@ import {
 } from "../app/content/examples";
 import { MILESTONES } from "../app/content/milestones";
 import { NAV_LINKS, PAGES, SEARCH_LABEL } from "../app/content/pages";
+import { timingProblem } from "../app/lib/roadmap";
 
 function inlineText(part: Inline): string {
   return typeof part === "string" ? part : part.text;
@@ -266,14 +267,32 @@ describe("EXAMPLES", () => {
 });
 
 describe("MILESTONES", () => {
-  test("details describe the pipeline as built, without claiming public data", () => {
-    const byTitle = Object.fromEntries(MILESTONES.map((m) => [m.title, m]));
-    expect(byTitle["Ballot data pipeline"]?.detail).toBe(
-      "Discovery, fetching, extraction, and supplements for the S&P 100",
-    );
-    expect(byTitle["Extraction, review, and vote results"]?.detail).toBe(
-      "2026 season extracted and checked; review tools built; vote results next",
-    );
+  test("the six from the spec, in order", () => {
+    expect(MILESTONES.map((m) => m.title)).toEqual([
+      "Foundations",
+      "Ballot data for the S&P 100",
+      "Review and vote results",
+      "Public site with real ballot items",
+      "Launch for the 2027 proxy season",
+      "Data-quality checks for vote disclosures",
+    ]);
+    expect(MILESTONES.map((m) => m.status)).toEqual([
+      "done",
+      "done",
+      "done",
+      "in-progress",
+      "next",
+      "later",
+    ]);
+  });
+
+  test("Foundations doesn't claim a nonprofit that doesn't exist yet", () => {
+    // About says Boardroom LLC runs the site today and is moving it to a
+    // nonprofit; a done milestone must agree (handbook, Accuracy).
+    const foundations = MILESTONES.find((m) => m.title === "Foundations");
+    expect(foundations?.why).not.toMatch(/^An independent nonprofit/);
+    expect(foundations?.why).toMatch(/move .*to nonprofit ownership/);
+    expect(ABOUT_TEXT).toContain("We're moving it to a nonprofit");
   });
 
   test("exactly one item is in progress", () => {
@@ -282,30 +301,39 @@ describe("MILESTONES", () => {
     );
   });
 
-  test("the five from the spec, in order", () => {
-    expect(MILESTONES.map((m) => m.status)).toEqual([
-      "done",
-      "done",
-      "in-progress",
-      "next",
-      "later",
-    ]);
-    expect(MILESTONES.map((m) => m.title)).toEqual([
-      "Foundations",
-      "Ballot data pipeline",
-      "Extraction, review, and vote results",
-      "Public site with real ballot items",
-      "Phase 1 launch for the 2027 proxy season",
-    ]);
+  test("every milestone follows the timing rule", () => {
+    for (const m of MILESTONES) expect(timingProblem(m)).toBeNull();
+  });
+
+  test("every milestone says why, briefly", () => {
+    for (const m of MILESTONES) {
+      expect(m.why.length).toBeGreaterThan(0);
+      expect(m.why.length).toBeLessThan(200);
+    }
+  });
+
+  test("names no company and recommends nothing", () => {
+    const text = JSON.stringify(MILESTONES);
+    for (const example of EXAMPLES) expect(text).not.toContain(example.company);
+    // "the board's recommendation" is a fact on the ballot; the organization
+    // itself never recommends a vote (handbook, Content neutrality).
+    for (const banned of [
+      /we recommend/i,
+      /recommends? (a |that you )?vot/i,
+      /vote (for|against)/i,
+    ]) {
+      expect(text).not.toMatch(banned);
+    }
   });
 });
 
 describe("PAGES and navigation", () => {
-  test("the bar links About, Ballot, and Explore, in order", () => {
+  test("the bar links About, Ballot, Explore, and Roadmap, in order", () => {
     expect(NAV_LINKS).toEqual([
       { label: "About", to: "/" },
       { label: "Ballot", to: "/ballot" },
       { label: "Explore", to: "/explore" },
+      { label: "Roadmap", to: "/roadmap" },
     ]);
     expect(SEARCH_LABEL).toBe("Search proposals");
   });

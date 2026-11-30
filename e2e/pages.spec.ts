@@ -78,3 +78,35 @@ test("the echoed query is isolated from the surrounding text", async ({
   await page.goto(`/explore?q=${encodeURIComponent("water‮abc")}`);
   await expect(page.locator("main bdi")).toHaveText("water‮abc");
 });
+
+test("the roadmap shows every milestone with why and when", async ({
+  page,
+}) => {
+  await page.goto("/roadmap");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Roadmap" }),
+  ).toBeVisible();
+  await expect(page).toHaveTitle("Roadmap · OpenBoardroom");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://openboardroom.org/roadmap",
+  );
+  const timeline = page.locator("main ol.timeline");
+  await expect(timeline.getByRole("listitem")).toHaveCount(6);
+  await expect(timeline.getByRole("heading", { level: 2 })).toHaveText([
+    "Foundations",
+    "Ballot data for the S&P 100",
+    "Review and vote results",
+    "Public site with real ballot items",
+    "Launch for the 2027 proxy season",
+    "Data-quality checks for vote disclosures",
+  ]);
+  await expect(
+    timeline.getByText("In progress · before the 2027 proxy season"),
+  ).toBeVisible();
+  await expect(timeline.getByText("Done · November 2026")).toHaveCount(3);
+  await expect(timeline.getByText("Later", { exact: true })).toBeVisible();
+  await expect(
+    timeline.getByText(/^See what's on each company's ballot/),
+  ).toBeVisible();
+});
