@@ -728,3 +728,47 @@ main {
   font-size: 1.6rem;
   line-height: 1.2;
 }
+
+/* Roadmap: one timeline, top to bottom (spec 2026-11-29-roadmap-page-design.md). */
+.timeline {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0 0 0 4px;
+  border-left: 2px solid var(--ob-border);
+  max-width: 44rem;
+}
+
+.tl {
+  display: flex;
+  gap: 12px;
+  padding: 0 0 20px 12px;
+}
+
+.tl-mark {
+  flex: none;
+  width: 1.2em;
+  text-align: center;
+  color: var(--ob-for);
+  font-weight: 700;
+}
+
+.tl-next .tl-mark,
+.tl-later .tl-mark {
+  color: var(--ob-muted);
+}
+
+.tl-title {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.tl-status {
+  color: var(--ob-muted);
+  font-size: 14px;
+  margin: 2px 0 4px;
+}
+
+.tl-why {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

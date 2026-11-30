@@ -319,11 +319,12 @@ describe("MILESTONES", () => {
 });
 
 describe("PAGES and navigation", () => {
-  test("the bar links About, Ballot, and Explore, in order", () => {
+  test("the bar links About, Ballot, Explore, and Roadmap, in order", () => {
     expect(NAV_LINKS).toEqual([
       { label: "About", to: "/" },
       { label: "Ballot", to: "/ballot" },
       { label: "Explore", to: "/explore" },
+      { label: "Roadmap", to: "/roadmap" },
     ]);
     expect(SEARCH_LABEL).toBe("Search proposals");
   });
