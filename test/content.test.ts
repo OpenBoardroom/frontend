@@ -286,6 +286,15 @@ describe("MILESTONES", () => {
     ]);
   });
 
+  test("Foundations doesn't claim a nonprofit that doesn't exist yet", () => {
+    // About says Boardroom LLC runs the site today and is moving it to a
+    // nonprofit; a done milestone must agree (handbook, Accuracy).
+    const foundations = MILESTONES.find((m) => m.title === "Foundations");
+    expect(foundations?.why).not.toMatch(/^An independent nonprofit/);
+    expect(foundations?.why).toMatch(/move .*to nonprofit ownership/);
+    expect(ABOUT_TEXT).toContain("We're moving it to a nonprofit");
+  });
+
   test("exactly one item is in progress", () => {
     expect(MILESTONES.filter((m) => m.status === "in-progress")).toHaveLength(
       1,

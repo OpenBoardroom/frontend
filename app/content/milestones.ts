@@ -15,7 +15,7 @@ export type Milestone = {
 export const MILESTONES: Milestone[] = [
   {
     title: "Foundations",
-    why: "An independent nonprofit, open code, and public working rules, so anyone can see how the platform is built.",
+    why: "Open code and public working rules, so anyone can see how the platform is built, and a plan to move it to nonprofit ownership.",
     status: "done",
     when: "November 2026",
   },
