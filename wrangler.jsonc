@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "openboardroom-frontend",
   "compatibility_date": "2026-11-22",
+  // postgres.js (the database client) needs Node's socket and crypto APIs.
+  "compatibility_flags": ["nodejs_compat"],
   "main": "./workers/app.ts",
   "workers_dev": true,
   "preview_urls": true,
