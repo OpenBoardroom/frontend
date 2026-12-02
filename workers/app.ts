@@ -19,7 +19,10 @@ export default {
         return requestHandler(req, context);
       },
       // Until the Hyperdrive binding exists, the check answers `unavailable`.
-      () => healthz(env as { HYPERDRIVE?: { connectionString: string } }),
+      () =>
+        healthz(env as { HYPERDRIVE?: { connectionString: string } }, {
+          waitUntil: (promise) => ctx.waitUntil(promise),
+        }),
     );
   },
 } satisfies ExportedHandler<Env>;
