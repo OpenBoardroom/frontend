@@ -33,13 +33,25 @@ jobs:
         run: |
           SHA=$(tr -d '\n' < db/schema.source)
           curl -fsSL "https://raw.githubusercontent.com/OpenBoardroom/backend/$SHA/db/schema.sql" | diff - db/schema.sql
-      - name: Load the schema, with the roles it grants to
+      # schema.sql carries no grants (the backend dumps it without privileges), so
+      # build the database the way production is built: the backend's migrations
+      # at the same commit, applied with the backend's pinned dbmate.
+      - name: Install dbmate
+        run: |
+          curl -fsSL -o dbmate https://github.com/amacneil/dbmate/releases/download/v2.38.2/dbmate-linux-amd64
+          echo "4c6059e4e52558605d39e8c8075f3b15f96cac293043c0c71bb464d8950f235c  dbmate" | sha256sum -c -
+          sudo install -m 0755 dbmate /usr/local/bin/dbmate
+      - name: Build the database from the backend's migrations at the recorded commit
         env:
           PGPASSWORD: postgres
         run: |
+          SHA=$(tr -d '\n' < db/schema.source)
+          curl -fsSL "https://codeload.github.com/OpenBoardroom/backend/tar.gz/$SHA" \
+            | tar -xz --strip-components=1 -C "$RUNNER_TEMP" --wildcards '*/db/migrations/*'
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -q \
             -c "create role pipeline_rw login password 'pipeline_rw_test'; create role web_ro login password 'web_ro_test'; create role backup_ro;"
-          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -q -f db/schema.sql
+          dbmate --url "postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable" \
+            --migrations-dir "$RUNNER_TEMP/db/migrations" --no-dump-schema up
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
