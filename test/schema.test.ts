@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import generated from "../app/server/db/schema.ts?raw";
+import schemaSource from "../db/schema.source?raw";
+import schemaSql from "../db/schema.sql?raw";
+
+describe("vendored backend schema", () => {
+  it("records the backend commit it came from", () => {
+    expect(schemaSource).toMatch(/^[0-9a-f]{40}\n?$/);
+  });
+
+  it("defines the public views", () => {
+    expect(schemaSql).toContain("CREATE VIEW public.published_ballot_items");
+  });
+});
+
+describe("generated types", () => {
+  it("cover only the public views", () => {
+    // Keys of the generated `DB` interface, e.g. `  published_ballot_items: PublishedBallotItems;`.
+    const db = generated.slice(generated.indexOf("export interface DB {"));
+    const keys = [...db.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(
+        key === "public_corrections" || key?.startsWith("published_"),
+      ).toBe(true);
+    }
+  });
+});

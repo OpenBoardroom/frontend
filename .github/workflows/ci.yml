@@ -9,6 +9,66 @@ permissions:
   contents: read
 
 jobs:
+  schema:
+    # The vendored backend schema matches the backend at its recorded commit, the
+    # generated view types match the schema, and web_ro is refused the base tables.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The vendored schema matches the backend at its recorded commit
+        run: |
+          SHA=$(tr -d '\n' < db/schema.source)
+          curl -fsSL "https://raw.githubusercontent.com/OpenBoardroom/backend/$SHA/db/schema.sql" | diff - db/schema.sql
+      # schema.sql carries no grants (the backend dumps it without privileges), so
+      # build the database the way production is built: the backend's migrations
+      # at the same commit, applied with the backend's pinned dbmate.
+      - name: Install dbmate
+        run: |
+          curl -fsSL -o dbmate https://github.com/amacneil/dbmate/releases/download/v2.38.2/dbmate-linux-amd64
+          echo "4c6059e4e52558605d39e8c8075f3b15f96cac293043c0c71bb464d8950f235c  dbmate" | sha256sum -c -
+          sudo install -m 0755 dbmate /usr/local/bin/dbmate
+      - name: Build the database from the backend's migrations at the recorded commit
+        env:
+          PGPASSWORD: postgres
+        run: |
+          SHA=$(tr -d '\n' < db/schema.source)
+          curl -fsSL "https://codeload.github.com/OpenBoardroom/backend/tar.gz/$SHA" \
+            | tar -xz --strip-components=1 -C "$RUNNER_TEMP" --wildcards '*/db/migrations/*'
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -q \
+            -c "create role pipeline_rw login password 'pipeline_rw_test'; create role web_ro login password 'web_ro_test'; create role backup_ro;"
+          dbmate --url "postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable" \
+            --migrations-dir "$RUNNER_TEMP/db/migrations" --no-dump-schema up
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The generated types match the schema
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          scripts/db-types.sh
+          git diff --exit-code app/server/db/schema.ts
+      - name: web_ro reads the views and nothing else
+        env:
+          TEST_DATABASE_URL: postgres://web_ro:web_ro_test@127.0.0.1:5432/postgres
+        run: pnpm exec vitest run test/db.integration.test.ts
+
   check:
     runs-on: ubuntu-latest
     steps:
