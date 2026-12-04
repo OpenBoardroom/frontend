@@ -114,7 +114,6 @@ for (const js of [true, false]) {
     });
 
     test("the no-match page and the redirect are not cached", async ({
-      page,
       request,
     }) => {
       const miss = await request.get("/explore?q=zzz");
@@ -126,16 +125,50 @@ for (const js of [true, false]) {
       expect(hit.status()).toBe(302);
       expect(hit.headers().location).toBe("/explore?company=AAPL");
       expect(hit.headers()["cache-control"]).toBe("no-store");
-      void page;
     });
 
     test("a hostile query is shown as text", async ({ page }) => {
+      let dialog = false;
+      page.on("dialog", async (d) => {
+        dialog = true;
+        await d.dismiss();
+      });
       const hostile = "<img src=x onerror=alert(1)>";
       await page.goto(`/explore?q=${encodeURIComponent(hostile)}`);
       await expect(
         page.getByText(`Nothing matches '${hostile}'`),
       ).toBeVisible();
       await expect(page.locator("main img")).toHaveCount(0);
+      expect(dialog).toBe(false);
+    });
+
+    test("a long unbroken query doesn't scroll the page sideways", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.goto(`/explore?q=${"y".repeat(200)}`);
+      await expect(page.getByText("Nothing matches")).toBeVisible();
+      const width = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(width).toBeLessThanOrEqual(375);
+    });
+
+    test("a long query is capped at 200 characters", async ({ page }) => {
+      await page.goto(`/explore?q=${"y".repeat(1000)}`);
+      const text = await page.locator("main bdi").textContent();
+      expect(text).toHaveLength(200);
+    });
+
+    test("the echoed query is isolated from the surrounding text", async ({
+      page,
+    }) => {
+      // A right-to-left override in the query can't reorder the sentence around it.
+      await page.goto(`/explore?q=${encodeURIComponent("water‮abc")}`);
+      await expect(page.locator("main bdi")).toHaveText("water‮abc");
+      await expect(page.getByRole("status")).toHaveText(
+        "Nothing matches 'water‮abc'",
+      );
     });
 
     test("A-Z reorders, and Latest filing restores the order", async ({

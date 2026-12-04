@@ -95,7 +95,11 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
         <h1>Explore</h1>
         <ExploreFilters filters={filters} />
         {/* The query is untrusted: rendered as JSX text only. */}
-        {noMatch && <p role="status">Nothing matches '{noMatch}'</p>}
+        {noMatch && (
+          <p role="status" className="no-match">
+            Nothing matches '<bdi>{noMatch}</bdi>'
+          </p>
+        )}
         <ul className="explore-list">
           {rows.map((r) => (
             <li key={r.ticker}>

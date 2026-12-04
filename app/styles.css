@@ -914,6 +914,7 @@ main {
   cursor: pointer;
 }
 
+.no-match,
 .explore-list a {
   overflow-wrap: anywhere;
 }
