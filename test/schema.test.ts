@@ -25,4 +25,16 @@ describe("generated types", () => {
       ).toBe(true);
     }
   });
+
+  it("include the meeting filing dates", () => {
+    const start = generated.indexOf("export interface PublishedMeetings");
+    const block = generated.slice(start, generated.indexOf("\n}", start));
+    for (const column of [
+      "proxy_filed_at",
+      "results_filed_at",
+      "results_amended",
+    ]) {
+      expect(block).toContain(column);
+    }
+  });
 });
