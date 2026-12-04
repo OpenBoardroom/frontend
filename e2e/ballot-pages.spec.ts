@@ -59,10 +59,9 @@ for (const js of [true, false]) {
       ).toBeVisible();
       await expect(f.getByText("Failed")).toBeVisible();
       await expect(f.getByText("For 4,058,782")).toBeVisible();
-      await expect(f.getByRole("link", { name: /^8-K/ })).toHaveAttribute(
-        "href",
-        /sec\.gov.*cost-20260115\.htm/,
-      );
+      await expect(
+        f.getByRole("link", { name: /^Results filing/ }),
+      ).toHaveAttribute("href", /sec\.gov.*cost-20260115\.htm/);
 
       const d = discussion(page);
       await expect(d.getByText("The proponent argues")).toBeVisible();
@@ -84,6 +83,9 @@ for (const js of [true, false]) {
         name: "Corrected Dec 1, 2026",
       });
       await expect(corrected).toHaveAttribute("href", /^\/corrections#\d+$/);
+      await expect(
+        facts(page).getByRole("row", { name: /^Submitted by National Center/ }),
+      ).toContainText("Corrected Dec 1, 2026 · proxy");
       const own = page.getByRole("region", {
         name: "Corrections to this item",
       });
@@ -207,10 +209,10 @@ for (const js of [true, false]) {
       await expect(
         page.getByRole("link", { name: /^Proxy statement/ }),
       ).toHaveAttribute("href", /aapl014016-def14a\.htm/);
-      await expect(page.getByRole("link", { name: /^8-K/ })).toHaveAttribute(
-        "href",
-        /sec\.gov/,
-      );
+      // The meeting's link is its latest results filing: Apple's 8-K/A.
+      await expect(
+        page.getByRole("link", { name: /^Results filing/ }),
+      ).toHaveAttribute("href", /aapl-20260224a\.htm/);
       await expect(
         page.getByRole("listitem").filter({
           hasText: "Report on Risks and Costs Related to Operations",

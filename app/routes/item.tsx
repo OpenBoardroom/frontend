@@ -1,15 +1,11 @@
 import { data, Link } from "react-router";
-import { ExternalLink } from "~/components/ExternalLink";
+import { CorrectionEntry } from "~/components/CorrectionEntry";
 import { ItemDiscussion } from "~/components/ItemDiscussion";
 import { ItemFacts } from "~/components/ItemFacts";
 import { Unavailable } from "~/components/Unavailable";
 import {
-  accessionLinks,
   effectLabel,
-  fieldLabel,
-  formatCorrectionValue,
   formatDate,
-  formatDay,
   kindLabel,
   newYorkToday,
   typeLabel,
@@ -105,24 +101,7 @@ export default function Item({ loaderData }: Route.ComponentProps) {
             <ul className="corrections">
               {corrections.map((c) => (
                 <li key={c.id}>
-                  <strong>
-                    {formatDay(c.correctedAt)} · {fieldLabel(c.field)}
-                  </strong>
-                  <br />
-                  Before: {formatCorrectionValue(c.before)}
-                  <br />
-                  After: {formatCorrectionValue(c.after)}
-                  <br />
-                  Reason:{" "}
-                  {accessionLinks(c.reason, page.cik).map((part) =>
-                    part.href ? (
-                      <ExternalLink href={part.href} key={part.text}>
-                        {part.text}
-                      </ExternalLink>
-                    ) : (
-                      part.text
-                    ),
-                  )}
+                  <CorrectionEntry correction={c} cik={page.cik} />
                 </li>
               ))}
             </ul>

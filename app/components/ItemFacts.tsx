@@ -10,8 +10,6 @@ import type { ItemCorrection, ItemPage } from "~/server/ballot";
 import { ExternalLink } from "./ExternalLink";
 import { ResultBlock } from "./ResultBlock";
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 /** "Corrected <date>", linking to the log entry, beside a fact one of `fields` changed. */
 export function CorrectedNote({
   corrections,
@@ -56,7 +54,7 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
   const proxy = item.source_url ?? meeting.proxyUrl;
   const proxyLink = proxy ? (
     <>
-      {" "}
+      {" · "}
       <ExternalLink href={proxy}>proxy ↗</ExternalLink>
     </>
   ) : null;
@@ -84,8 +82,8 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
             {proxyLink}
           </Row>
           {proposer ? (
-            <Row label="Proposer">
-              {capitalize(proposer)}
+            <Row label="Submitted by">
+              {proposer.replace(/^submitted by /, "")}
               <CorrectedNote
                 corrections={corrections}
                 fields={["lead_filer", "representative", "co_filers"]}
@@ -107,6 +105,10 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
           {item.vote_standard_text ? (
             <Row label="To pass">
               {item.vote_standard_text}
+              {item.vote_standard_quote &&
+              item.vote_standard_quote !== item.vote_standard_text ? (
+                <Quote text={item.vote_standard_quote} />
+              ) : null}
               <CorrectedNote
                 corrections={corrections}
                 fields={["vote_standard_text", "vote_base"]}
@@ -124,13 +126,15 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
             <Row label="Result">
               {hasNominees ? (
                 <>
-                  <p>
-                    <CorrectedNote
-                      bare
-                      corrections={corrections}
-                      fields={["nominees"]}
-                    />
-                  </p>
+                  {corrections.some((c) => c.field === "nominees") ? (
+                    <p>
+                      <CorrectedNote
+                        bare
+                        corrections={corrections}
+                        fields={["nominees"]}
+                      />
+                    </p>
+                  ) : null}
                   <ul aria-label="Nominees" className="nominees">
                     {results.map((r) => (
                       <li key={r.id}>

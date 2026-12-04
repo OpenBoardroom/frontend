@@ -151,6 +151,7 @@ export function loadCompany(
         "meeting_time",
         "format",
         "source_url",
+        "results_source_url",
         DATE.as("date"),
       ])
       .where(sql<string>`upper(ticker)`, "=", upper(ticker))
@@ -195,15 +196,6 @@ export function loadCompany(
     const countByItem = new Map(
       corrections.map((c) => [must(c.ballot_item_id), Number(c.n)]),
     );
-    const resultsUrlOf = (ids: string[]): string | null => {
-      for (const id of ids) {
-        const url = results.find(
-          (r) => r.ballot_item_id === id && r.source_url,
-        )?.source_url;
-        if (url) return url;
-      }
-      return null;
-    };
     return {
       ticker: must(first.ticker),
       cik: must(first.cik),
@@ -217,7 +209,7 @@ export function loadCompany(
           time: m.meeting_time,
           format: m.format,
           proxyUrl: m.source_url,
-          resultsUrl: resultsUrlOf(own.map((i) => must(i.id))),
+          resultsUrl: m.results_source_url,
           items: own.map(
             (i): CompanyItem => ({
               id: must(i.id),

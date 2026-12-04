@@ -88,7 +88,7 @@ export function ResultBlock({
       ) : null}
       {result.source_url ? (
         <p className="fine">
-          <ExternalLink href={result.source_url}>8-K ↗</ExternalLink>
+          <ExternalLink href={result.source_url}>Results filing ↗</ExternalLink>
         </p>
       ) : null}
     </div>

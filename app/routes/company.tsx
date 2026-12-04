@@ -164,7 +164,9 @@ export default function Company({ loaderData }: Route.ComponentProps) {
               {m.resultsUrl ? (
                 <>
                   {" "}
-                  <ExternalLink href={m.resultsUrl}>8-K ↗</ExternalLink>
+                  <ExternalLink href={m.resultsUrl}>
+                    Results filing ↗
+                  </ExternalLink>
                 </>
               ) : null}
             </p>
