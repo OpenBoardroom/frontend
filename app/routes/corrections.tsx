@@ -50,7 +50,7 @@ export default function Corrections({ loaderData }: Route.ComponentProps) {
         {corrections.length === 0 ? (
           <p>No corrections have been published.</p>
         ) : (
-          <ul className="corrections">
+          <ul className="corrections log">
             {corrections.map((c) => (
               <li key={c.id} id={c.id}>
                 <p>
