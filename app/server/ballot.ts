@@ -479,3 +479,10 @@ export function loadCorrections(
     }));
   });
 }
+
+/** Cache headers for a data page: shared for a few minutes when it rendered, never when the database was unavailable. */
+export function pageHeaders(ok: boolean): HeadersInit {
+  return {
+    "Cache-Control": ok ? "public, max-age=60, s-maxage=300" : "no-store",
+  };
+}

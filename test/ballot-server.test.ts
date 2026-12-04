@@ -11,6 +11,7 @@ import {
   loadCorrections,
   loadExplore,
   loadItem,
+  pageHeaders,
 } from "../app/server/ballot";
 import type { DB } from "../app/server/db/schema";
 
@@ -75,4 +76,13 @@ describe("ballot reads", () => {
       expect(await pending).toEqual({ ok: false, reason: "unavailable" });
     },
   );
+});
+
+describe("pageHeaders", () => {
+  it("caches a rendered page briefly and an unavailable one never", () => {
+    expect(pageHeaders(true)).toEqual({
+      "Cache-Control": "public, max-age=60, s-maxage=300",
+    });
+    expect(pageHeaders(false)).toEqual({ "Cache-Control": "no-store" });
+  });
 });

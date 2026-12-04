@@ -782,3 +782,57 @@ main {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Company and item pages: the About examples' boxes at page scale. */
+.record {
+  font-size: 15px;
+  max-width: 52rem;
+}
+
+.record h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.record table {
+  font-size: 14px;
+}
+
+.record .panel {
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.record ul {
+  list-style: none;
+  padding: 0;
+}
+
+.record .item-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--ob-border);
+}
+
+.record .item-row p,
+.record .result-block p {
+  margin: 0;
+}
+
+.record .nominees > li {
+  padding: 6px 0;
+  border-top: 1px solid var(--ob-border);
+}
+
+.record .nominees > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.record .fine {
+  font-size: 13px;
+}
+
+.record .panel > p + p,
+.record .corrections li {
+  margin-top: 8px;
+}

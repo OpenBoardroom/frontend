@@ -3,12 +3,20 @@ import {
   accessionLinks,
   discussionFor,
   displayName,
+  effectLabel,
   fieldLabel,
   filingLabel,
   formatCorrectionValue,
+  formatCount,
+  formatDate,
+  formatDay,
+  kindLabel,
+  newYorkToday,
   proposerLine,
+  recommendationLabel,
   resultLine,
   shareFor,
+  typeLabel,
   type VoteResult,
 } from "../app/lib/ballot";
 import companyNames from "./fixtures/company-names.json";
@@ -300,5 +308,31 @@ describe("filingLabel", () => {
         NOW,
       )?.text,
     ).toBe("Results filed Dec 10, 2025");
+  });
+});
+
+describe("page formatting", () => {
+  test("dates", () => {
+    expect(formatDate("2026-01-15", "long")).toBe("January 15, 2026");
+    expect(formatDate("2099-06-01", "short")).toBe("Jun 1");
+    expect(formatDay(new Date("2026-12-01T15:00:00Z"))).toBe("Dec 1, 2026");
+    // 02:00 UTC is still the evening before in New York.
+    expect(newYorkToday(new Date("2026-12-05T02:00:00Z"))).toBe("2026-12-04");
+  });
+
+  test("labels", () => {
+    expect(formatCount(4058782)).toBe("4,058,782");
+    expect(kindLabel("annual")).toBe("Annual meeting");
+    expect(kindLabel("special")).toBe("Special meeting");
+    expect(typeLabel("management")).toBe("Management proposal");
+    expect(typeLabel("shareholder")).toBe("Shareholder proposal");
+    expect(effectLabel("binding")).toBe("Binding");
+    expect(effectLabel("precatory")).toBe("Advisory (not binding)");
+    expect(effectLabel("advisory")).toBe("Advisory (not binding)");
+    expect(effectLabel(null)).toBeNull();
+    expect(recommendationLabel("for_each_nominee")).toBe("For each nominee");
+    expect(recommendationLabel("against")).toBe("Against");
+    expect(recommendationLabel(null)).toBe("No recommendation");
+    expect(recommendationLabel("new_value")).toBe("new value");
   });
 });

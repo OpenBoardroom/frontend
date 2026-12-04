@@ -227,3 +227,63 @@ export function filingLabel(
   }).format(at);
   return { text: `${verb} ${date}`, at };
 }
+
+/** "2026-01-15" as "January 15, 2026" (`long`) or "Jan 15" (`short`). Dates carry no time zone. */
+export function formatDate(ymd: string, style: "long" | "short"): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    month: style === "long" ? "long" : "short",
+    day: "numeric",
+    ...(style === "long" ? { year: "numeric" } : {}),
+  }).format(d);
+}
+
+/** A moment as New York's calendar day, e.g. "Dec 1, 2026". */
+export function formatDay(d: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: NY,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(d);
+}
+
+/** Today's date in New York, as YYYY-MM-DD. */
+export function newYorkToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: NY }).format(now);
+}
+
+export function formatCount(n: number): string {
+  return n.toLocaleString("en-US");
+}
+
+export function kindLabel(kind: string): string {
+  return kind === "special" ? "Special meeting" : "Annual meeting";
+}
+
+export function typeLabel(type: string): string {
+  return type === "management" ? "Management proposal" : "Shareholder proposal";
+}
+
+/** Binding, or advisory (which includes precatory proposals). */
+export function effectLabel(effect: string | null): string | null {
+  if (effect === null) return null;
+  return effect === "binding" ? "Binding" : "Advisory (not binding)";
+}
+
+const RECOMMENDATIONS: Record<string, string> = {
+  for: "For",
+  against: "Against",
+  abstain: "Abstain",
+  none: "No recommendation",
+  for_each_nominee: "For each nominee",
+  one_year: "One year",
+  two_years: "Two years",
+  three_years: "Three years",
+};
+
+export function recommendationLabel(r: string | null): string {
+  if (r === null) return "No recommendation";
+  return RECOMMENDATIONS[r] ?? r.replaceAll("_", " ");
+}
