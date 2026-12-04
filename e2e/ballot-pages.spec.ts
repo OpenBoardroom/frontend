@@ -272,6 +272,8 @@ test("screenshots of the item and company pages", async ({ page }) => {
     ["item", "/company/COST/2026-01-15/4"],
     ["director", "/company/AAPL/2026-02-24/1"],
     ["company", "/company/AAPL"],
+    ["ballot", "/ballot"],
+    ["corrections", "/corrections"],
   ] as const) {
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -283,3 +285,113 @@ test("screenshots of the item and company pages", async ({ page }) => {
     }
   }
 });
+
+for (const js of [true, false]) {
+  test.describe(`ballot and corrections, JavaScript ${js ? "on" : "off"}`, () => {
+    test.use({ javaScriptEnabled: js });
+
+    test("/ballot lists the upcoming meeting and links Explore", async ({
+      page,
+    }) => {
+      const response = await page.goto("/ballot");
+      expect(response?.headers()["cache-control"]).toBe(
+        "public, max-age=60, s-maxage=300",
+      );
+      await expect(page).toHaveTitle("Ballot · OpenBoardroom");
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        "https://openboardroom.org/ballot",
+      );
+      const row = page
+        .getByRole("listitem")
+        .filter({ hasText: "Fixture Upcoming" });
+      await expect(row).toContainText("June 1, 2099");
+      await expect(row).toContainText("Annual meeting");
+      await expect(row).toContainText("2 items");
+      await expect(
+        row.getByRole("link", { name: /Fixture Upcoming/ }),
+      ).toHaveAttribute("href", "/company/FIXT");
+      await expect(
+        page.getByText("Most S&P 100 companies file in March and April."),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("main").getByRole("link", { name: "Explore" }),
+      ).toHaveAttribute("href", "/explore");
+    });
+
+    test("/corrections lists entries newest first, with labels, values, anchors and item links", async ({
+      page,
+    }) => {
+      const response = await page.goto("/corrections");
+      expect(response?.headers()["cache-control"]).toBe(
+        "public, max-age=60, s-maxage=300",
+      );
+      await expect(page).toHaveTitle("Corrections · OpenBoardroom");
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        "https://openboardroom.org/corrections",
+      );
+      const entries = page.getByRole("main").getByRole("listitem");
+      await expect(entries).toHaveCount(2);
+      // Newest first.
+      const days = await entries.locator("strong").allTextContents();
+      const times = days.map((d) => Date.parse(d.split(" · ")[0] ?? ""));
+      expect(times[0]).toBeGreaterThanOrEqual(times[1] ?? 0);
+      // Labels, not column names.
+      await expect(page.getByText("Submitted by").first()).toBeVisible();
+      await expect(page.getByText("lead_filer")).toHaveCount(0);
+      await expect(page.getByText("Before: (none)").first()).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /0000909832-25-000159/ }),
+      ).toHaveAttribute("href", /sec\.gov\/Archives\/edgar\/data\/909832\//);
+      // Each entry has an anchor and an item link.
+      const ids = await entries.evaluateAll((els) => els.map((e) => e.id));
+      expect(ids.every((id) => /^\d+$/.test(id))).toBe(true);
+      const own = page.locator(`[id="${ids[0]}"]`);
+      await expect(
+        own.getByRole("link", { name: /^Item \d+/ }),
+      ).toHaveAttribute("href", /^\/company\/[A-Z-]+\/\d{4}-\d{2}-\d{2}\/\d+$/);
+    });
+
+    test("an item's Corrected link lands on its log entry", async ({
+      page,
+    }) => {
+      await page.goto("/company/COST/2026-01-15/4");
+      const href = await facts(page)
+        .getByRole("link", { name: "Corrected Dec 1, 2026" })
+        .getAttribute("href");
+      await page.goto(href ?? "/");
+      await expect(
+        page.locator(`[id="${(href ?? "").split("#")[1]}"]`),
+      ).toHaveCount(1);
+    });
+
+    test("every page has a Corrections link in the footer", async ({
+      page,
+    }) => {
+      for (const path of ["/", "/ballot", "/corrections", "/company/AAPL"]) {
+        await page.goto(path);
+        await expect(
+          page
+            .getByRole("contentinfo")
+            .getByRole("link", { name: "Corrections" }),
+        ).toHaveAttribute("href", "/corrections");
+      }
+    });
+
+    test("ballot and corrections pass axe at 360 and 1280 pixels", async ({
+      page,
+    }) => {
+      test.skip(!js, "axe needs JavaScript");
+      for (const path of ["/ballot", "/corrections"]) {
+        for (const width of [360, 1280]) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.goto(path);
+          const results = await new AxeBuilder({ page }).analyze();
+          expect(results.violations, `${path} at ${width}`).toEqual([]);
+          await noOverflow(page, width);
+        }
+      }
+    });
+  });
+}

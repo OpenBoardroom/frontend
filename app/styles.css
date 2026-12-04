@@ -836,3 +836,25 @@ main {
 .record .corrections li {
   margin-top: 8px;
 }
+
+/* Footer on every page. */
+.site-footer {
+  border-top: 1px solid var(--ob-border);
+  background: var(--ob-surface);
+}
+
+.site-footer-inner {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.record .ballot-list li {
+  padding: 8px 0;
+  border-top: 1px solid var(--ob-border);
+}
+
+.record .corrections.log li {
+  padding: 8px 0;
+  border-top: 1px solid var(--ob-border);
+}

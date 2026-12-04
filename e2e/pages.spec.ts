@@ -1,19 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-test("the ballot page says what it will show", async ({ page }) => {
+test("the ballot page lists upcoming meetings", async ({ page }) => {
   await page.goto("/ballot");
   await expect(
     page.getByRole("heading", { level: 1, name: "Ballot" }),
   ).toBeVisible();
-  await expect(page.getByText("This view is in development.")).toBeVisible();
+  await expect(page.getByText("This view is in development.")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: /Fixture Upcoming/ }),
+  ).toBeVisible();
   await expect(page).toHaveTitle("Ballot · OpenBoardroom");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
     "https://openboardroom.org/ballot",
   );
-  await expect(
-    page.getByRole("link", { name: "Read about OpenBoardroom" }),
-  ).toHaveAttribute("href", "/");
 });
 
 test("the old /season address redirects permanently to /ballot", async ({
