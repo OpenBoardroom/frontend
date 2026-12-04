@@ -16,7 +16,7 @@ Every page has the bar (`app/components/SiteHeader.tsx`): About, Ballot, Explore
 
 ### Milestones
 
-The roadmap and the status panel read one list, `app/content/milestones.ts`, edited by PR. Each milestone has a title, a status (`done`, `in-progress`, `next`, `later`), a sentence or two on why it matters to supporters and shareholders, and when. A done milestone gives its month and year ("November 2026"); a future one gives a proxy season ("before the 2027 proxy season", "during the 2027 season") or "later", never a date. `pnpm test` enforces that rule and that exactly one milestone is in progress. Copy is checked against the handbook's content-neutrality rules: it describes the organization's work and names no company. Page copy lives in `app/content/`. This season and Explore wait on the site reading the database (Hyperdrive and a Cloudflare Tunnel, as the read-only `web_ro` role), which is a separate project.
+The roadmap and the status panel read one list, `app/content/milestones.ts`, edited by PR. Each milestone has a title, a status (`done`, `in-progress`, `next`, `later`), a sentence or two on why it matters to supporters and shareholders, and when. A done milestone gives its month and year ("November 2026"); a future one gives a proxy season ("before the 2027 proxy season", "during the 2027 season") or "later", never a date. `pnpm test` enforces that rule and that exactly one milestone is in progress. Copy is checked against the handbook's content-neutrality rules: it describes the organization's work and names no company. Page copy lives in `app/content/`. This season and Explore wait on pages that read the database ([Database](#database)).
 
 ## Commands
 
@@ -31,6 +31,14 @@ Node 24 (`.nvmrc`) and pnpm (`corepack enable`).
 | `pnpm build`   | Production build                                      |
 | `pnpm preview` | Build, then serve the built Worker locally in workerd |
 | `pnpm e2e`     | Build, then run the Playwright end-to-end tests       |
+
+## Database
+
+The Worker reads production Postgres (Crunchy Bridge) through the Hyperdrive binding `HYPERDRIVE` in `wrangler.jsonc`. It connects as `web_ro`, which can read only the public views (`published_*` and `public_corrections`). PR previews share the same binding. The database host never appears in this repository: the [infrastructure repo](https://github.com/OpenBoardroom/infrastructure) creates the Hyperdrive config, and its [runbooks](https://github.com/OpenBoardroom/infrastructure/tree/main/docs/runbooks) cover setup, backups, and moving hosts.
+
+- **Locally,** `pnpm dev` connects instead to the backend's Compose database (`docker compose up -d` in `backend`) as `web_ro`.
+- **`/healthz/db`** answers `ok` (200) or `unavailable` (503), never cached. Queries go through `query()` in `app/server/db/client.ts`: any database failure, or a query slower than 3 seconds, returns `{ ok: false, reason: "unavailable" }` rather than throwing.
+- **Types** for the views are generated from the vendored `db/schema.sql` with `pnpm db:types`. CI fails if either drifts from the backend.
 
 ## Deploys
 
