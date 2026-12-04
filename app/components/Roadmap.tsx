@@ -2,8 +2,9 @@ import type { Milestone } from "~/content/milestones";
 import { STATUS_LABEL, STATUS_MARK } from "~/lib/roadmap";
 
 function statusLine(m: Milestone): string {
-  // A later milestone's "when" is "later" itself; don't say it twice.
-  return m.status === "later"
+  // A later milestone dated "later" would say it twice; one with a season
+  // keeps it ("Later · during the 2027 season").
+  return m.status === "later" && m.when === "later"
     ? STATUS_LABEL.later
     : `${STATUS_LABEL[m.status]} · ${m.when}`;
 }

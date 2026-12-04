@@ -135,11 +135,13 @@ test("the status panel is a progress strip that links to the roadmap", async ({
   await page.goto("/");
   const panel = page.getByRole("complementary", { name: "Status" });
   await expect(
-    panel.getByText("Now: Public site with real ballot items", { exact: true }),
+    panel.getByText(
+      "Now: Public site with real ballot items; Data-quality checks for vote disclosures; Nonprofit ownership",
+      { exact: true },
+    ),
   ).toBeVisible();
-  await expect(
-    panel.getByText("before the 2027 proxy season", { exact: true }),
-  ).toBeVisible();
+  // Timing stays on the roadmap page; the strip names what's underway.
+  await expect(panel.getByText("before the 2027 proxy season")).toHaveCount(0);
   await expect(
     panel.getByRole("link", { name: /Full roadmap/ }),
   ).toHaveAttribute("href", "/roadmap");
@@ -153,7 +155,7 @@ test("the strip reads as one sentence", async ({ page }) => {
   await page.goto("/");
   const panel = page.getByRole("complementary", { name: "Status" });
   const summary = panel.getByText(
-    "3 of 6 milestones done. Now: Public site with real ballot items, before the 2027 proxy season.",
+    "3 of 9 milestones done. Now: Public site with real ballot items; Data-quality checks for vote disclosures; Nonprofit ownership.",
     { exact: true },
   );
   await expect(summary).toBeAttached();

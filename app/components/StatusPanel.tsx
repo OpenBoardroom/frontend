@@ -36,8 +36,7 @@ function RecentWork({ feed }: { feed: CommitFeed }) {
 const PROGRESS = progress(MILESTONES);
 
 function ProgressStrip() {
-  const { done, total, summary } = PROGRESS;
-  const current = PROGRESS.current[0];
+  const { done, total, current, summary } = PROGRESS;
   return (
     <div className="strip">
       {/* Marks and bar repeat the sentence below for sighted readers. */}
@@ -56,8 +55,9 @@ function ProgressStrip() {
       </div>
       <p className="visually-hidden">{summary}</p>
       <p className="strip-now" aria-hidden="true">
-        <span className="strip-title">Now: {current?.title}</span>
-        <span className="strip-when">{current?.when}</span>
+        <span className="strip-title">
+          Now: {current.map((m) => m.title).join("; ")}
+        </span>
       </p>
       <p className="strip-link">
         <Link to="/roadmap">Full roadmap →</Link>

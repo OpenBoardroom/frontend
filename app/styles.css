@@ -201,11 +201,6 @@ main {
   font-weight: 600;
 }
 
-.strip-when {
-  color: var(--ob-muted);
-  font-size: 13px;
-}
-
 .status .strip-link {
   margin-top: 8px;
 }
