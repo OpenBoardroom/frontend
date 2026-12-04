@@ -7,6 +7,7 @@ import {
   ScrollRestoration,
 } from "react-router";
 
+import { SiteFooter } from "~/components/SiteFooter";
 import { SiteHeader } from "~/components/SiteHeader";
 import type { Route } from "./+types/root";
 import "./styles.css";
@@ -29,6 +30,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <SiteHeader />
         {children}
+        <SiteFooter />
         <ScrollRestoration />
         <Scripts />
       </body>

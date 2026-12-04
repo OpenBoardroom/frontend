@@ -728,17 +728,6 @@ main {
   border: 0;
 }
 
-/* Same heading size as the About page's masthead. */
-/* A long query with no spaces wraps instead of widening the page. */
-.in-development p {
-  overflow-wrap: anywhere;
-}
-
-.in-development h1 {
-  font-size: 1.6rem;
-  line-height: 1.2;
-}
-
 /* Roadmap: one timeline, top to bottom (spec 2026-11-29-roadmap-page-design.md). */
 .timeline {
   list-style: none;
@@ -780,5 +769,210 @@ main {
 
 .tl-why {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Company and item pages: the About examples' boxes at page scale. */
+.record {
+  font-size: 15px;
+  max-width: 52rem;
+}
+
+.record h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.record table {
+  font-size: 14px;
+}
+
+.record .panel {
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.record ul {
+  list-style: none;
+  padding: 0;
+}
+
+.record .item-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--ob-border);
+}
+
+.record .item-row p,
+.record .result-block p {
+  margin: 0;
+}
+
+.record .nominees > li {
+  padding: 6px 0;
+  border-top: 1px solid var(--ob-border);
+}
+
+.record .nominees > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.record .fine {
+  font-size: 13px;
+}
+
+.record .panel > p + p,
+.record .corrections li {
+  margin-top: 8px;
+}
+
+/* Footer on every page. */
+.site-footer {
+  border-top: 1px solid var(--ob-border);
+  background: var(--ob-surface);
+}
+
+.site-footer-inner {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.record .ballot-list li,
+.record .explore-list li {
+  padding: 8px 0;
+  border-top: 1px solid var(--ob-border);
+}
+
+.record .corrections.log li {
+  padding: 8px 0;
+  border-top: 1px solid var(--ob-border);
+}
+
+/* Explore: filter tags. Company and filing-type tags differ in colour and
+   shape, so colour is never the only cue; neither colour implies a verdict. */
+.explore-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.explore-form .tags {
+  display: contents;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 10px;
+  border: 1px solid;
+  background: var(--ob-surface-alt);
+  color: var(--ob-text);
+}
+
+.tag-company {
+  border-color: var(--ob-link);
+  border-radius: 4px;
+}
+
+.tag-form {
+  border-color: var(--ob-holder);
+  border-radius: 999px;
+}
+
+.tag a,
+.tag button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.explore-form .combobox {
+  position: relative;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.explore-form input[type="search"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--ob-border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ob-text);
+  background: var(--ob-page);
+}
+
+.explore-form > button {
+  padding: 6px 12px;
+  border: 1px solid var(--ob-border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ob-text);
+  background: var(--ob-surface-alt);
+  cursor: pointer;
+}
+
+.tag button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  max-height: 20rem;
+  overflow-y: auto;
+  border: 1px solid var(--ob-border);
+  border-radius: 6px;
+  background: var(--ob-surface);
+}
+
+.suggestions[hidden] {
+  display: none;
+}
+
+.suggestions [role="option"] {
+  padding: 6px 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+/* The highlighted option has a border bar as well as a fill, so it doesn't
+   rely on colour alone. */
+.suggestions [role="option"][aria-selected="true"] {
+  background: var(--ob-surface-alt);
+  box-shadow: inset 3px 0 0 var(--ob-link);
+}
+
+.suggestions .opt-kind {
+  color: var(--ob-muted);
+}
+
+.explore-form input[type="search"]:focus-visible,
+.tag button:focus-visible {
+  outline: 2px solid var(--ob-link);
+  outline-offset: 2px;
+}
+
+.no-match,
+.explore-list a {
   overflow-wrap: anywhere;
 }

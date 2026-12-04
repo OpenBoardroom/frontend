@@ -143,7 +143,11 @@ export interface PublishedMeetings {
   kind: string | null;
   meeting_date: Timestamp | null;
   meeting_time: string | null;
+  proxy_filed_at: Timestamp | null;
   record_date: Timestamp | null;
+  results_amended: boolean | null;
+  results_filed_at: Timestamp | null;
+  results_source_url: string | null;
   shares_outstanding: Int8 | null;
   source_url: string | null;
   ticker: string | null;

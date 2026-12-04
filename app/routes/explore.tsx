@@ -1,14 +1,75 @@
-import { InDevelopment } from "~/components/InDevelopment";
-import { PAGES } from "~/content/pages";
+import { data, Link, redirect } from "react-router";
+import { ExploreFilters } from "~/components/ExploreFilters";
+import { Unavailable } from "~/components/Unavailable";
+import { kindLabel } from "~/lib/ballot";
+import { addMatch, exploreHref, matchQuery, parseExplore } from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
+import { loadExplore, pageHeaders, withDb } from "~/server/ballot";
+import { cloudflareContext } from "~/server/cloudflare-context";
 import type { Route } from "./+types/explore";
 
-const PAGE = PAGES.explore;
+const NO_STORE = pageHeaders(false);
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const url = new URL(request.url);
+  const asked = parseExplore(url);
+  const q = searchQuery(url);
+
+  // One read, with no company filter: an unknown ticker is dropped below and
+  // the rows narrowed here, so a dropped tag never costs a second query.
+  const result = await withDb(context.get(cloudflareContext), (db) =>
+    loadExplore(db, { ...asked, companies: [] }),
+  );
+  if (!result.ok) {
+    return data(
+      { unavailable: true as const },
+      { status: 503, headers: NO_STORE },
+    );
+  }
+  // A company tag that names no published company is dropped, not shown.
+  const known = new Set(result.value.companies.map((c) => c.ticker));
+  const filters = {
+    ...asked,
+    companies: asked.companies.filter((c) => known.has(c)),
+  };
+
+  if (q) {
+    const match = matchQuery(q, result.value.companies);
+    if (match) {
+      const next = addMatch(filters, match);
+      throw redirect(exploreHref(next), { status: 302, headers: NO_STORE });
+    }
+  }
+
+  return data(
+    {
+      unavailable: false as const,
+      filters,
+      companies: result.value.companies,
+      rows:
+        filters.companies.length === 0
+          ? result.value.rows
+          : result.value.rows.filter((r) =>
+              filters.companies.includes(r.ticker.toUpperCase()),
+            ),
+      noMatch: q || null,
+    },
+    { headers: q ? NO_STORE : pageHeaders(true) },
+  );
+}
+
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return loaderHeaders;
+}
 
 export function meta(_: Route.MetaArgs) {
   return [
-    { title: `${PAGE.title} · OpenBoardroom` },
-    { name: "description", content: PAGE.description },
+    { title: "Explore · OpenBoardroom" },
+    {
+      name: "description",
+      content:
+        "S&P 100 companies, ordered by their latest proxy or results filing. Filter by company or filing type.",
+    },
     { property: "og:url", content: canonicalUrl("/explore") },
   ];
 }
@@ -17,20 +78,31 @@ export const links: Route.LinksFunction = () => [
   { rel: "canonical", href: canonicalUrl("/explore") },
 ];
 
-export function loader({ request }: Route.LoaderArgs) {
-  return { query: searchQuery(new URL(request.url)) };
-}
-
 export default function Explore({ loaderData }: Route.ComponentProps) {
+  if (loaderData.unavailable) return <Unavailable heading="Explore" />;
+  const { filters, companies, rows, noMatch } = loaderData;
   return (
-    <InDevelopment page={PAGE}>
-      {/* The query is untrusted: rendered as JSX text only. */}
-      {loaderData.query && (
-        <p className="muted">
-          Search for “<bdi>{loaderData.query}</bdi>” will work once Explore is
-          ready.
-        </p>
-      )}
-    </InDevelopment>
+    <main className="page">
+      <div className="ob record">
+        <h1>Explore</h1>
+        <ExploreFilters filters={filters} companies={companies} />
+        {/* The query is untrusted: rendered as JSX text only. */}
+        {noMatch && (
+          <p role="status" className="no-match">
+            Nothing matches '<bdi>{noMatch}</bdi>'
+          </p>
+        )}
+        <ul className="explore-list">
+          {rows.map((r) => (
+            <li key={r.ticker}>
+              {r.label && `${r.label.text} · `}
+              <Link to={`/company/${r.ticker}`}>{r.name}</Link> ({r.ticker}) ·{" "}
+              {r.meetingDate.slice(0, 4)} {kindLabel(r.kind).toLowerCase()} ·{" "}
+              {r.itemCount} {r.itemCount === 1 ? "item" : "items"}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
   );
 }

@@ -1,0 +1,257 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useNavigate, useNavigation } from "react-router";
+import {
+  addMatch,
+  exploreHref,
+  parseExplore,
+  type Suggestion,
+  suggestQuery,
+} from "~/lib/explore";
+import type { ExploreFilters as Filters } from "~/server/ballot";
+
+const FORM_LABEL = { proxy: "Proxy", results: "Results" } as const;
+
+function Tag({
+  kind,
+  label,
+  removeHref,
+  enhanced,
+  onRemove,
+}: {
+  kind: "company" | "form";
+  label: string;
+  removeHref: string;
+  enhanced: boolean;
+  onRemove: (href: string) => void;
+}) {
+  return (
+    <li className={`tag tag-${kind}`}>
+      <span>{label}</span>
+      {enhanced ? (
+        <button
+          type="button"
+          aria-label={`Remove filter ${label}`}
+          onClick={() => onRemove(removeHref)}
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      ) : (
+        <Link to={removeHref} aria-label={`Remove filter ${label}`}>
+          <span aria-hidden="true">✕</span>
+        </Link>
+      )}
+    </li>
+  );
+}
+
+const FORM_NAME = { proxy: "Proxy", results: "Results" } as const;
+
+function optionText(s: Suggestion) {
+  return s.kind === "company" ? (
+    <>
+      <b>{s.ticker}</b> {s.name}
+    </>
+  ) : (
+    <>
+      <b>{FORM_NAME[s.form]}</b> <span className="opt-kind">filing type</span>
+    </>
+  );
+}
+
+/**
+ * The filter tags, the search box, and the sort links. All of it works
+ * without JavaScript: the tags are links, the box is a GET form that carries
+ * the current filters, and the server turns its text into a tag.
+ *
+ * After hydration the box becomes an ARIA combobox (suggestions as you type,
+ * Enter adds the highlighted one) and the tag links become buttons. Both
+ * navigate client-side to the same addresses the plain form would reach. The
+ * server renders the plain form, so the first client render must match it.
+ */
+export function ExploreFilters({
+  filters: loaded,
+  companies,
+}: {
+  filters: Filters;
+  companies: { ticker: string; name: string }[];
+}) {
+  const navigate = useNavigate();
+  // While a filter change loads, show (and build on) where it is heading, so
+  // tags appear at once and two quick additions both land.
+  const heading = useNavigation().location;
+  const filters =
+    heading?.pathname === "/explore"
+      ? parseExplore(new URL(heading.search, "https://openboardroom.org"))
+      : loaded;
+  const listId = useId();
+  const [enhanced, setEnhanced] = useState(false);
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => setEnhanced(true), []);
+
+  const suggestions = enhanced ? suggestQuery(text, companies) : [];
+  const shown = open && suggestions.length > 0;
+  const optionId = (i: number) => `${listId}-opt-${i}`;
+
+  function add(s: Suggestion) {
+    navigate(exploreHref(addMatch(filters, s)));
+    setText("");
+    setOpen(false);
+    setActive(0);
+  }
+
+  // A removed tag's button leaves the page, so focus moves to the search box.
+  function removeTag(href: string) {
+    navigate(href);
+    search.current?.focus();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    const n = suggestions.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (n === 0) return;
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      // Moving past either end wraps around.
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActive((a) => (a + step + n) % n);
+    } else if (e.key === "Escape" && open) {
+      // Closes the list but keeps the text (the browser would clear a search box).
+      e.preventDefault();
+      setOpen(false);
+    }
+  }
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    // With no suggestion the form submits as it does without JavaScript.
+    const pick = suggestions[open ? active : 0];
+    if (!enhanced || !pick) return;
+    e.preventDefault();
+    add(pick);
+  }
+
+  return (
+    <>
+      <form
+        method="get"
+        action="/explore"
+        className="explore-form"
+        onSubmit={onSubmit}
+      >
+        {/* biome-ignore lint/a11y/noRedundantRoles: `display: contents` drops the list role in Safari. */}
+        <ul className="tags" role="list" aria-label="Filters">
+          {filters.companies.map((c) => (
+            <Tag
+              key={`c-${c}`}
+              kind="company"
+              label={c}
+              removeHref={exploreHref({
+                ...filters,
+                companies: filters.companies.filter((x) => x !== c),
+              })}
+              enhanced={enhanced}
+              onRemove={removeTag}
+            />
+          ))}
+          {filters.forms.map((f) => (
+            <Tag
+              key={`f-${f}`}
+              kind="form"
+              label={FORM_LABEL[f]}
+              removeHref={exploreHref({
+                ...filters,
+                forms: filters.forms.filter((x) => x !== f),
+              })}
+              enhanced={enhanced}
+              onRemove={removeTag}
+            />
+          ))}
+        </ul>
+        {filters.companies.map((c) => (
+          <input key={`c-${c}`} type="hidden" name="company" value={c} />
+        ))}
+        {filters.forms.map((f) => (
+          <input key={`f-${f}`} type="hidden" name="form" value={f} />
+        ))}
+        {filters.sort === "az" && (
+          <input type="hidden" name="sort" value="az" />
+        )}
+        <label className="visually-hidden" htmlFor="explore-search">
+          Search companies or filing types
+        </label>
+        <div className="combobox">
+          <input
+            id="explore-search"
+            ref={search}
+            name="q"
+            type="search"
+            placeholder="Search companies or filing types…"
+            maxLength={200}
+            autoComplete="off"
+            {...(enhanced && {
+              role: "combobox",
+              "aria-expanded": shown,
+              "aria-controls": listId,
+              "aria-autocomplete": "list" as const,
+              "aria-activedescendant": shown ? optionId(active) : undefined,
+              value: text,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                setText(e.target.value);
+                setOpen(true);
+                setActive(0);
+              },
+              onKeyDown,
+              onBlur: () => setOpen(false),
+            })}
+          />
+          {enhanced && (
+            <div
+              id={listId}
+              role="listbox"
+              aria-label="Suggestions"
+              className="suggestions"
+              hidden={!shown}
+            >
+              {suggestions.map((s, i) => (
+                // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: APG combobox; the input keeps focus and handles every key.
+                <div
+                  key={s.kind === "company" ? s.ticker : s.form}
+                  id={optionId(i)}
+                  role="option"
+                  aria-selected={i === active}
+                  // Keeps focus in the box so a click adds before blur closes the list.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => add(s)}
+                >
+                  {optionText(s)}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <button type="submit">Add filter</button>
+      </form>
+      <p>
+        Sorted by:{" "}
+        {filters.sort === "latest" ? (
+          <b aria-current="true">Latest filing</b>
+        ) : (
+          <Link to={exploreHref({ ...filters, sort: "latest" })}>
+            Latest filing
+          </Link>
+        )}{" "}
+        ·{" "}
+        {filters.sort === "az" ? (
+          <b aria-current="true">A–Z</b>
+        ) : (
+          <Link to={exploreHref({ ...filters, sort: "az" })}>A–Z</Link>
+        )}
+      </p>
+    </>
+  );
+}
