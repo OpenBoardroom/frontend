@@ -2,9 +2,10 @@
 // The roadmap's milestones (spec 2026-11-29-roadmap-page-design.md). Written for
 // supporters and shareholders: why each one matters and when, anchored to proxy
 // seasons. A done milestone gives its month; a future one gives a season, never
-// a date (enforced by `timingProblem` in app/lib/roadmap.ts). Quinn edits this
-// list by PR, and every line is checked against the handbook's content
-// neutrality rules.
+// a date (enforced by `timingProblem` in app/lib/roadmap.ts). The list is in
+// status order, as the timeline shows it (enforced by `orderProblem`). Quinn
+// edits this list by PR, and every line is checked against the handbook's
+// content neutrality rules.
 export type Milestone = {
   title: string;
   why: string;
@@ -38,14 +39,32 @@ export const MILESTONES: Milestone[] = [
     when: "before the 2027 proxy season",
   },
   {
+    title: "Data-quality checks for vote disclosures",
+    why: "Published checks, the same for every company, of whether vote standards and results are disclosed and labelled where readers and tools can find them.",
+    status: "in-progress",
+    when: "later",
+  },
+  {
+    title: "Nonprofit ownership",
+    why: "The code, data and accounts move from Boardroom LLC to a nonprofit, so no private owner controls the platform.",
+    status: "in-progress",
+    when: "later",
+  },
+  {
     title: "Launch for the 2027 proxy season",
-    why: "Upcoming ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
+    why: "Upcoming S&P 100 ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
     status: "next",
     when: "during the 2027 season",
   },
   {
-    title: "Data-quality checks for vote disclosures",
-    why: "Published checks, the same for every company, of whether vote standards and results are disclosed and labelled where readers and tools can find them.",
+    title: "Ballot data for the S&P 500",
+    why: "Ballots for the rest of the S&P 500 are added as their proxy statements arrive.",
+    status: "later",
+    when: "during the 2027 season",
+  },
+  {
+    title: "2026 ballots for the S&P 500",
+    why: "Last season's ballots and results for each company, so this year's votes can be read against them.",
     status: "later",
     when: "later",
   },

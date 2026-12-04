@@ -1,28 +1,61 @@
 import { describe, expect, test } from "vitest";
-import { MILESTONES, type Milestone } from "../app/content/milestones";
-import { progress, timingProblem } from "../app/lib/roadmap";
+import type { Milestone } from "../app/content/milestones";
+import { orderProblem, progress, timingProblem } from "../app/lib/roadmap";
 
 const base: Milestone = { title: "T", why: "W", status: "done", when: "" };
 
+const at = (status: Milestone["status"], title = "T"): Milestone => ({
+  ...base,
+  status,
+  title,
+});
+
 describe("progress", () => {
-  test("counts done milestones and names the current one", () => {
-    const result = progress(MILESTONES);
+  test("names every milestone in progress", () => {
+    const result = progress([
+      at("done"),
+      at("done"),
+      at("done"),
+      at("in-progress", "A"),
+      at("in-progress", "B"),
+      at("in-progress", "C"),
+      at("next"),
+      at("later"),
+      at("later"),
+    ]);
+    expect(result.current.map((m) => m.title)).toEqual(["A", "B", "C"]);
     expect(result.done).toBe(3);
-    expect(result.total).toBe(6);
-    expect(result.current.title).toBe("Public site with real ballot items");
-    expect(result.summary).toBe(
-      "3 of 6 milestones done. Now: Public site with real ballot items, before the 2027 proxy season.",
-    );
+    expect(result.total).toBe(9);
+    expect(result.summary).toBe("3 of 9 milestones done. Now: A; B; C.");
   });
 
-  test("needs exactly one milestone in progress", () => {
-    const none = MILESTONES.map((m) => ({ ...m, status: "done" as const }));
-    expect(() => progress(none)).toThrow(/exactly one milestone in progress/);
-    const two = MILESTONES.map((m) => ({
-      ...m,
-      status: "in-progress" as const,
-    }));
-    expect(() => progress(two)).toThrow(/exactly one milestone in progress/);
+  test("needs at least one milestone in progress", () => {
+    expect(() => progress([at("done"), at("next")])).toThrow(
+      /at least one milestone in progress/,
+    );
+    expect(() => progress([at("done"), at("in-progress")])).not.toThrow();
+  });
+});
+
+describe("orderProblem", () => {
+  test("accepts status order", () => {
+    expect(
+      orderProblem([
+        at("done"),
+        at("in-progress"),
+        at("in-progress"),
+        at("next"),
+        at("later"),
+      ]),
+    ).toBeNull();
+    expect(orderProblem([])).toBeNull();
+  });
+
+  test("names the misplaced milestone", () => {
+    expect(
+      orderProblem([at("done"), at("later", "X"), at("next", "N")]),
+    ).toContain("N");
+    expect(orderProblem([at("in-progress"), at("done", "Y")])).toContain("Y");
   });
 });
 

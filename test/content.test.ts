@@ -7,7 +7,7 @@ import {
 } from "../app/content/examples";
 import { MILESTONES } from "../app/content/milestones";
 import { NAV_LINKS, PAGES, SEARCH_LABEL } from "../app/content/pages";
-import { timingProblem } from "../app/lib/roadmap";
+import { orderProblem, timingProblem } from "../app/lib/roadmap";
 
 function inlineText(part: Inline): string {
   return typeof part === "string" ? part : part.text;
@@ -267,23 +267,54 @@ describe("EXAMPLES", () => {
 });
 
 describe("MILESTONES", () => {
-  test("the six from the spec, in order", () => {
+  test("the nine from the spec, in order", () => {
     expect(MILESTONES.map((m) => m.title)).toEqual([
       "Foundations",
       "Ballot data for the S&P 100",
       "Review and vote results",
       "Public site with real ballot items",
-      "Launch for the 2027 proxy season",
       "Data-quality checks for vote disclosures",
+      "Nonprofit ownership",
+      "Launch for the 2027 proxy season",
+      "Ballot data for the S&P 500",
+      "2026 ballots for the S&P 500",
     ]);
     expect(MILESTONES.map((m) => m.status)).toEqual([
       "done",
       "done",
       "done",
       "in-progress",
+      "in-progress",
+      "in-progress",
       "next",
       "later",
+      "later",
     ]);
+  });
+
+  test("new copy matches the spec", () => {
+    // Spec update 2026-12-04, copy settled with Quinn.
+    const why = (title: string) =>
+      MILESTONES.find((m) => m.title === title)?.why;
+    expect(why("Nonprofit ownership")).toBe(
+      "The code, data and accounts move from Boardroom LLC to a nonprofit, so no private owner controls the platform.",
+    );
+    expect(why("Launch for the 2027 proxy season")).toBe(
+      "Upcoming S&P 100 ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
+    );
+    expect(why("Ballot data for the S&P 500")).toBe(
+      "Ballots for the rest of the S&P 500 are added as their proxy statements arrive.",
+    );
+    expect(why("2026 ballots for the S&P 500")).toBe(
+      "Last season's ballots and results for each company, so this year's votes can be read against them.",
+    );
+  });
+
+  test("nonprofit copy claims no status it doesn't have", () => {
+    // No filings have started (OpenBoardroom/architecture#10; handbook, Accuracy).
+    for (const m of MILESTONES) {
+      expect(m.why).not.toMatch(/501\(c\)\(3\)|tax-exempt|is a nonprofit/i);
+    }
   });
 
   test("Foundations doesn't claim a nonprofit that doesn't exist yet", () => {
@@ -295,10 +326,14 @@ describe("MILESTONES", () => {
     expect(ABOUT_TEXT).toContain("We're moving it to a nonprofit");
   });
 
-  test("exactly one item is in progress", () => {
-    expect(MILESTONES.filter((m) => m.status === "in-progress")).toHaveLength(
-      1,
-    );
+  test("is in status order", () => {
+    expect(orderProblem(MILESTONES)).toBeNull();
+  });
+
+  test("at least one is in progress", () => {
+    expect(
+      MILESTONES.filter((m) => m.status === "in-progress").length,
+    ).toBeGreaterThan(0);
   });
 
   test("every milestone follows the timing rule", () => {

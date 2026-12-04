@@ -25,7 +25,8 @@ const SEASON =
 export type Progress = {
   done: number;
   total: number;
-  current: Milestone;
+  /** Every milestone in progress, in list order: several can run at once. */
+  current: Milestone[];
   /** The strip's facts as one sentence, for screen readers. */
   summary: string;
 };
@@ -33,20 +34,43 @@ export type Progress = {
 /** The status panel's progress: done out of total, and what's in progress now. */
 export function progress(milestones: readonly Milestone[]): Progress {
   const current = milestones.filter((m) => m.status === "in-progress");
-  const only = current[0];
-  if (current.length !== 1 || only === undefined) {
-    throw new Error(
-      `the roadmap needs exactly one milestone in progress, not ${current.length}`,
-    );
+  // An empty "Now:" would mean the list is wrong, not that nothing is underway.
+  if (current.length === 0) {
+    throw new Error("the roadmap needs at least one milestone in progress");
   }
   const done = milestones.filter((m) => m.status === "done").length;
   const total = milestones.length;
+  const now = current.map((m) => m.title).join("; ");
   return {
     done,
     total,
-    current: only,
-    summary: `${done} of ${total} milestones done. Now: ${only.title}, ${only.when}.`,
+    current,
+    summary: `${done} of ${total} milestones done. Now: ${now}.`,
   };
+}
+
+export const STATUS_ORDER: readonly Milestone["status"][] = [
+  "done",
+  "in-progress",
+  "next",
+  "later",
+];
+
+/**
+ * The first milestone out of status order, or null. The list is kept in the
+ * order the page shows it, so the file reads like the timeline (spec update
+ * 2026-12-04).
+ */
+export function orderProblem(milestones: readonly Milestone[]): string | null {
+  let latest = 0;
+  for (const m of milestones) {
+    const rank = STATUS_ORDER.indexOf(m.status);
+    if (rank < latest) {
+      return `${m.title}: a ${m.status} milestone goes before every ${STATUS_ORDER[latest]} one`;
+    }
+    latest = rank;
+  }
+  return null;
 }
 
 /** Why a milestone's `when` breaks the timing rule, or null when it follows it. */
