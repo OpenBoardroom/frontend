@@ -7,13 +7,17 @@ import { expect, type Page, test } from "@playwright/test";
 
 const SCREENS = ".superpowers/sdd/2026-12-04-ballot-pages/screens";
 
-const box = (page: Page) =>
-  page.getByRole("searchbox", { name: "Search companies or filing types" });
+// With JavaScript the box becomes a combobox once the page hydrates; without
+// it, it stays a plain search box.
+const box = (page: Page, js = false) =>
+  page.getByRole(js ? "combobox" : "searchbox", {
+    name: "Search companies or filing types",
+  });
 const rows = (page: Page) => page.locator("main ul.explore-list > li");
 
-async function submit(page: Page, text: string) {
-  await box(page).fill(text);
-  await box(page).press("Enter");
+async function submit(page: Page, text: string, js = false) {
+  await box(page, js).fill(text);
+  await box(page, js).press("Enter");
 }
 
 for (const js of [true, false]) {
@@ -55,7 +59,7 @@ for (const js of [true, false]) {
 
     test("submitting a ticker prefix adds a company tag", async ({ page }) => {
       await page.goto("/explore");
-      await submit(page, "AAP");
+      await submit(page, "AAP", js);
       await expect(page).toHaveURL(/\/explore\?company=AAPL$/);
       await expect(page.locator(".tag-company")).toHaveText(/AAPL/);
       await expect(rows(page)).toHaveCount(1);
@@ -65,7 +69,7 @@ for (const js of [true, false]) {
       page,
     }) => {
       await page.goto("/explore");
-      await submit(page, "8-K");
+      await submit(page, "8-K", js);
       await expect(page).toHaveURL(/form=results/);
       await expect(page.locator(".tag-form")).toHaveText(/Results/);
       await expect(page.locator(".tag-company")).toHaveCount(0);
@@ -78,25 +82,30 @@ for (const js of [true, false]) {
       page,
     }) => {
       await page.goto("/explore");
-      await submit(page, "AAP");
-      await submit(page, "8-K");
+      await submit(page, "AAP", js);
+      await submit(page, "8-K", js);
       await expect(page).toHaveURL(/company=AAPL&form=results$/);
       await expect(page.locator(".tag-company")).toHaveCount(1);
       await expect(page.locator(".tag-form")).toHaveCount(1);
       await expect(rows(page)).toHaveCount(1);
       await expect(rows(page).first()).toContainText("Results amended");
 
-      await page.getByRole("link", { name: "Remove filter AAPL" }).click();
+      // Tags are links without JavaScript and buttons with it.
+      const remove = (label: string) =>
+        page.getByRole(js ? "button" : "link", {
+          name: `Remove filter ${label}`,
+        });
+      await remove("AAPL").click();
       await expect(page).toHaveURL(/\/explore\?form=results$/);
       await expect(rows(page)).toHaveCount(3);
-      await page.getByRole("link", { name: "Remove filter Results" }).click();
+      await remove("Results").click();
       await expect(page).toHaveURL(/\/explore$/);
       await expect(rows(page)).toHaveCount(4);
     });
 
     test("adding a tag twice keeps one", async ({ page }) => {
       await page.goto("/explore?company=AAPL");
-      await submit(page, "apple");
+      await submit(page, "apple", js);
       await expect(page).toHaveURL(/\/explore\?company=AAPL$/);
       await expect(page.locator(".tag-company")).toHaveCount(1);
     });
@@ -105,7 +114,7 @@ for (const js of [true, false]) {
       page,
     }) => {
       await page.goto("/explore?company=AAPL&form=results");
-      await submit(page, "zzz");
+      await submit(page, "zzz", js);
       await expect(page.getByText("Nothing matches 'zzz'")).toBeVisible();
       await expect(page).toHaveURL(/q=zzz/);
       await expect(page.locator(".tag-company")).toHaveText(/AAPL/);
@@ -241,9 +250,171 @@ for (const js of [true, false]) {
   });
 }
 
+test.describe("explore suggestions, JavaScript on", () => {
+  const combo = (page: Page) => box(page, true);
+  const options = (page: Page) => page.getByRole("option");
+
+  test("typing shows a listbox with the first option highlighted", async ({
+    page,
+  }) => {
+    await page.goto("/explore");
+    await combo(page).fill("AAP");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(combo(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(options(page).first()).toContainText("AAPL");
+    await expect(options(page).first()).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const id = await options(page).first().getAttribute("id");
+    await expect(combo(page)).toHaveAttribute(
+      "aria-activedescendant",
+      id ?? "",
+    );
+    await expect(combo(page)).toHaveAttribute(
+      "aria-controls",
+      (await page.getByRole("listbox").getAttribute("id")) ?? "",
+    );
+  });
+
+  test("Enter adds the tag in place, with the address updated", async ({
+    page,
+  }) => {
+    await page.goto("/explore");
+    await combo(page).waitFor();
+    await page.evaluate(() => {
+      (window as unknown as { marker: string }).marker = "same page";
+    });
+    await combo(page).fill("AAP");
+    await combo(page).press("Enter");
+    await expect(page).toHaveURL(/\/explore\?company=AAPL$/);
+    await expect(page.locator(".tag-company")).toHaveText(/AAPL/);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(combo(page)).toHaveValue("");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { marker?: string }).marker,
+      ),
+    ).toBe("same page");
+    await expect(
+      page.getByRole("button", { name: "Remove filter AAPL" }),
+    ).toBeVisible();
+  });
+
+  test("a filing-type alias is suggested and added", async ({ page }) => {
+    await page.goto("/explore");
+    await combo(page).fill("8-K");
+    await expect(options(page).first()).toContainText("Results");
+    await combo(page).press("Enter");
+    await expect(page).toHaveURL(/form=results$/);
+    await expect(page.locator(".tag-form")).toHaveText(/Results/);
+  });
+
+  test("arrow keys move the highlight and wrap; Enter adds that option", async ({
+    page,
+  }) => {
+    await page.goto("/explore");
+    await combo(page).fill("a");
+    const n = await options(page).count();
+    expect(n).toBeGreaterThan(1);
+    await combo(page).press("ArrowDown");
+    await expect(options(page).nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(options(page).nth(0)).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+    await combo(page).press("ArrowUp");
+    await combo(page).press("ArrowUp");
+    await expect(options(page).nth(n - 1)).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const text =
+      (await options(page)
+        .nth(n - 1)
+        .textContent()) ?? "";
+    await combo(page).press("Enter");
+    await expect(page).toHaveURL(/company=/);
+    const ticker = new URL(page.url()).searchParams.get("company") ?? "";
+    expect(text).toContain(ticker);
+  });
+
+  test("Escape closes the list and keeps the text", async ({ page }) => {
+    await page.goto("/explore");
+    await combo(page).fill("AAP");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await combo(page).press("Escape");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await expect(combo(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(combo(page)).toHaveValue("AAP");
+  });
+
+  test("clicking an option adds it", async ({ page }) => {
+    await page.goto("/explore");
+    await combo(page).fill("cost");
+    await options(page).first().click();
+    await expect(page).toHaveURL(/company=COST$/);
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test("Enter with no suggestions submits and shows the no-match message", async ({
+    page,
+  }) => {
+    await page.goto("/explore?company=AAPL");
+    await combo(page).fill("zzz");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await combo(page).press("Enter");
+    await expect(page.getByText("Nothing matches 'zzz'")).toBeVisible();
+    await expect(page.locator(".tag-company")).toHaveText(/AAPL/);
+  });
+
+  test("removing a tag is a button that refreshes in place", async ({
+    page,
+  }) => {
+    await page.goto("/explore?company=AAPL&form=results");
+    await combo(page).waitFor();
+    await page.evaluate(() => {
+      (window as unknown as { marker: string }).marker = "same page";
+    });
+    await page.getByRole("button", { name: "Remove filter AAPL" }).click();
+    await expect(page).toHaveURL(/\/explore\?form=results$/);
+    await expect(rows(page)).toHaveCount(3);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { marker?: string }).marker,
+      ),
+    ).toBe("same page");
+  });
+
+  test("axe passes with the list open at 360 and 1280 pixels", async ({
+    page,
+  }) => {
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/explore?form=results");
+      await combo(page).fill("a");
+      await expect(page.getByRole("listbox")).toBeVisible();
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations, `at ${width}`).toEqual([]);
+      const sw = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(sw).toBeLessThanOrEqual(width);
+    }
+  });
+});
+
 test("screenshots of Explore", async ({ page }) => {
   test.skip(!process.env.SCREENSHOTS, "set SCREENSHOTS=1 to capture");
   mkdirSync(SCREENS, { recursive: true });
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/explore?form=results");
+    await box(page, true).fill("a");
+    await page.getByRole("listbox").waitFor();
+    await page.screenshot({ path: `${SCREENS}/explore-list-${width}.png` });
+  }
   for (const [name, path] of [
     ["explore", "/explore"],
     ["explore-tags", "/explore?company=AAPL&form=results"],

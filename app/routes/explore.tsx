@@ -2,7 +2,7 @@ import { data, Link, redirect } from "react-router";
 import { ExploreFilters } from "~/components/ExploreFilters";
 import { Unavailable } from "~/components/Unavailable";
 import { kindLabel } from "~/lib/ballot";
-import { exploreHref, matchQuery, parseExplore } from "~/lib/explore";
+import { addMatch, exploreHref, matchQuery, parseExplore } from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
 import { loadExplore, pageHeaders } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
@@ -44,13 +44,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (q) {
     const match = matchQuery(q, result.value.companies);
     if (match) {
-      const next =
-        match.kind === "company"
-          ? {
-              ...filters,
-              companies: [...new Set([...filters.companies, match.ticker])],
-            }
-          : { ...filters, forms: [...new Set([...filters.forms, match.form])] };
+      const next = addMatch(filters, match);
       throw redirect(exploreHref(next), { status: 302, headers: NO_STORE });
     }
   }
@@ -59,6 +53,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     {
       unavailable: false as const,
       filters,
+      companies: result.value.companies,
       rows: result.value.rows,
       noMatch: q || null,
     },
@@ -88,12 +83,12 @@ export const links: Route.LinksFunction = () => [
 
 export default function Explore({ loaderData }: Route.ComponentProps) {
   if (loaderData.unavailable) return <Unavailable heading="Explore" />;
-  const { filters, rows, noMatch } = loaderData;
+  const { filters, companies, rows, noMatch } = loaderData;
   return (
     <main className="page">
       <div className="ob record">
         <h1>Explore</h1>
-        <ExploreFilters filters={filters} />
+        <ExploreFilters filters={filters} companies={companies} />
         {/* The query is untrusted: rendered as JSX text only. */}
         {noMatch && (
           <p role="status" className="no-match">

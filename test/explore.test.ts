@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { exploreHref, matchQuery, parseExplore } from "../app/lib/explore";
+import {
+  addMatch,
+  exploreHref,
+  matchQuery,
+  parseExplore,
+  suggestQuery,
+} from "../app/lib/explore";
+import type { ExploreFilters } from "../app/server/ballot";
 
 const parse = (qs: string) =>
   parseExplore(new URL(`https://openboardroom.org/explore${qs}`));
@@ -91,5 +98,86 @@ describe("matchQuery", () => {
   it("returns null for nothing, and for blank text", () => {
     expect(m("zzz")).toBeNull();
     expect(m("   ")).toBeNull();
+  });
+});
+
+describe("suggestQuery", () => {
+  const s = (q: string, limit?: number) => suggestQuery(q, COMPANIES, limit);
+
+  it("suggests MSFT first for MSF", () => {
+    expect(s("MSF")[0]).toEqual({
+      kind: "company",
+      ticker: "MSFT",
+      name: "Microsoft",
+    });
+  });
+
+  it("puts a filing type first, then companies", () => {
+    expect(s("results")).toEqual([{ kind: "form", form: "results" }]);
+    expect(s("8-k")[0]).toEqual({ kind: "form", form: "results" });
+  });
+
+  it("orders exact ticker, ticker prefix, name prefix, name substring", () => {
+    expect(
+      s("ms").map((x) => (x.kind === "company" ? x.ticker : x.form)),
+    ).toEqual(["MS", "MSFT"]);
+    expect(
+      s("a", 3).map((x) => (x.kind === "company" ? x.ticker : x.form)),
+    ).toEqual(["AAPL", "T", "GOOG"]);
+  });
+
+  it("lists each company once, even when several tests match it", () => {
+    const tickers = s("a").map((x) => (x.kind === "company" ? x.ticker : ""));
+    expect(new Set(tickers).size).toBe(tickers.length);
+  });
+
+  it("returns nothing for blank text or no match, and respects the limit", () => {
+    expect(s("")).toEqual([]);
+    expect(s("   ")).toEqual([]);
+    expect(s("zzz")).toEqual([]);
+    expect(s("b", 1)).toHaveLength(1);
+  });
+
+  it("always starts with what matchQuery would add", () => {
+    for (const q of [
+      "MSF",
+      "ms",
+      "a",
+      "apple",
+      "BRK",
+      "berk",
+      "hath",
+      "8-K",
+      "DEF 14A",
+      "Proxy",
+      "t",
+      "zzz",
+      "",
+    ]) {
+      const first = s(q)[0] ?? null;
+      const match = matchQuery(q, COMPANIES);
+      if (!match) expect(first).toBeNull();
+      else if (match.kind === "form")
+        expect(first).toEqual({ kind: "form", form: match.form });
+      else
+        expect(first).toMatchObject({ kind: "company", ticker: match.ticker });
+    }
+  });
+});
+
+describe("addMatch", () => {
+  const base: ExploreFilters = { companies: ["AAPL"], forms: [], sort: "az" };
+  it("adds a company or filing type once and keeps the rest", () => {
+    expect(addMatch(base, { kind: "company", ticker: "MSFT" })).toEqual({
+      companies: ["AAPL", "MSFT"],
+      forms: [],
+      sort: "az",
+    });
+    expect(
+      addMatch(base, { kind: "company", ticker: "AAPL" }).companies,
+    ).toEqual(["AAPL"]);
+    expect(addMatch(base, { kind: "form", form: "proxy" }).forms).toEqual([
+      "proxy",
+    ]);
   });
 });

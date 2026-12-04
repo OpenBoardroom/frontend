@@ -49,30 +49,70 @@ export type QueryMatch =
   | { kind: "company"; ticker: string }
   | { kind: "form"; form: Form };
 
-/**
- * The best match for search text: a filing type, then a company by exact
- * ticker, ticker prefix, name prefix, or name substring. Ties go to the
- * shorter ticker, then the earlier one alphabetically.
- */
-export function matchQuery(
-  q: string,
-  companies: { ticker: string; name: string }[],
-): QueryMatch | null {
-  const text = q.trim().toLowerCase();
-  if (!text) return null;
-  const form = formOf(text);
-  if (form) return { kind: "form", form };
-  const byTicker = (a: { ticker: string }, b: { ticker: string }) =>
-    a.ticker.length - b.ticker.length || a.ticker.localeCompare(b.ticker);
-  const tests: ((c: { ticker: string; name: string }) => boolean)[] = [
+type Company = { ticker: string; name: string };
+
+const byTicker = (a: Company, b: Company) =>
+  a.ticker.length - b.ticker.length || a.ticker.localeCompare(b.ticker);
+
+/** Company tests in precedence order: exact ticker, ticker prefix, name prefix, name substring. */
+function companyTests(text: string): ((c: Company) => boolean)[] {
+  return [
     (c) => c.ticker.toLowerCase() === text,
     (c) => c.ticker.toLowerCase().startsWith(text),
     (c) => c.name.toLowerCase().startsWith(text),
     (c) => c.name.toLowerCase().includes(text),
   ];
-  for (const test of tests) {
+}
+
+/**
+ * The best match for search text: a filing type, then a company by exact
+ * ticker, ticker prefix, name prefix, or name substring. Ties go to the
+ * shorter ticker, then the earlier one alphabetically.
+ */
+export function matchQuery(q: string, companies: Company[]): QueryMatch | null {
+  const text = q.trim().toLowerCase();
+  if (!text) return null;
+  const form = formOf(text);
+  if (form) return { kind: "form", form };
+  for (const test of companyTests(text)) {
     const hit = companies.filter(test).sort(byTicker)[0];
     if (hit) return { kind: "company", ticker: hit.ticker };
   }
   return null;
+}
+
+export type Suggestion =
+  | { kind: "company"; ticker: string; name: string }
+  | { kind: "form"; form: Form };
+
+/**
+ * Suggestions for search text, best first, in the same order of precedence as
+ * `matchQuery`, so the first one is always what submitting would add.
+ */
+export function suggestQuery(
+  q: string,
+  companies: Company[],
+  limit = 8,
+): Suggestion[] {
+  const text = q.trim().toLowerCase();
+  if (!text) return [];
+  const out: Suggestion[] = [];
+  const form = formOf(text);
+  if (form) out.push({ kind: "form", form });
+  const seen = new Set<string>();
+  for (const test of companyTests(text)) {
+    for (const c of companies.filter(test).sort(byTicker)) {
+      if (seen.has(c.ticker)) continue;
+      seen.add(c.ticker);
+      out.push({ kind: "company", ticker: c.ticker, name: c.name });
+    }
+  }
+  return out.slice(0, limit);
+}
+
+/** The filters with one more company or filing type, once. */
+export function addMatch(f: ExploreFilters, m: QueryMatch): ExploreFilters {
+  return m.kind === "company"
+    ? { ...f, companies: [...new Set([...f.companies, m.ticker])] }
+    : { ...f, forms: [...new Set([...f.forms, m.form])] };
 }

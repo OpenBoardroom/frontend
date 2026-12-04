@@ -883,7 +883,8 @@ main {
   border-radius: 999px;
 }
 
-.tag a {
+.tag a,
+.tag button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -893,9 +894,15 @@ main {
   text-decoration: none;
 }
 
-.explore-form input[type="search"] {
+.explore-form .combobox {
+  position: relative;
   flex: 1 1 14rem;
   min-width: 0;
+}
+
+.explore-form input[type="search"] {
+  box-sizing: border-box;
+  width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--ob-border);
   border-radius: 6px;
@@ -904,7 +911,7 @@ main {
   background: var(--ob-page);
 }
 
-.explore-form button {
+.explore-form > button {
   padding: 6px 12px;
   border: 1px solid var(--ob-border);
   border-radius: 6px;
@@ -912,6 +919,57 @@ main {
   color: var(--ob-text);
   background: var(--ob-surface-alt);
   cursor: pointer;
+}
+
+.tag button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  max-height: 20rem;
+  overflow-y: auto;
+  border: 1px solid var(--ob-border);
+  border-radius: 6px;
+  background: var(--ob-surface);
+}
+
+.suggestions[hidden] {
+  display: none;
+}
+
+.suggestions [role="option"] {
+  padding: 6px 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+/* The highlighted option has a border bar as well as a fill, so it doesn't
+   rely on colour alone. */
+.suggestions [role="option"][aria-selected="true"] {
+  background: var(--ob-surface-alt);
+  box-shadow: inset 3px 0 0 var(--ob-link);
+}
+
+.suggestions .opt-kind {
+  color: var(--ob-muted);
+}
+
+.explore-form input[type="search"]:focus-visible,
+.tag button:focus-visible {
+  outline: 2px solid var(--ob-link);
+  outline-offset: 2px;
 }
 
 .no-match,
