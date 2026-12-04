@@ -13,6 +13,7 @@ it("says no meetings are scheduled, and still links Explore, when the list is em
   expect(out).toContain("No meetings are scheduled yet.");
   expect(out).toContain("Most S&amp;P 100 companies file in March and April.");
   expect(out).toContain('href="/explore"');
+  expect(out).toContain(">Browse companies in Explore</a>");
 });
 
 it("lists each meeting with its date, company link, kind, and item count", () => {

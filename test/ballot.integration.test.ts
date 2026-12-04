@@ -120,6 +120,7 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     expect(labels.COST).toMatch(/^Results filed /);
     expect(labels.FIXT).toMatch(/^Proxy filed /);
     expect(r.rows.find((x) => x.ticker === "COST")?.itemCount).toBe(4);
+    expect(r.rows.find((x) => x.ticker === "COST")?.kind).toBe("annual");
     expect(r.companies.map((c) => c.ticker)).toEqual([
       "AAPL",
       "BRK-B",

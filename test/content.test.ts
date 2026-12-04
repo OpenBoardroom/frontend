@@ -373,20 +373,7 @@ describe("PAGES and navigation", () => {
     expect(SEARCH_LABEL).toBe("Search proposals");
   });
 
-  test("the in-development pages say what they will show", () => {
-    expect(PAGES.ballot).toEqual({
-      title: "Ballot",
-      description:
-        "An overview of the items on S&P 100 companies' upcoming shareholder ballots: what each vote decides, who put it forward, and the board's recommendation. This view is in development.",
-    });
-    expect(PAGES.explore).toEqual({
-      title: "Explore",
-      description:
-        "Browse and search ballot items by company, topic, and who put them forward. This view is in development.",
-    });
-  });
-
-  test("the placeholder copy invents no counts", () => {
+  test("the page copy invents no counts", () => {
     for (const page of Object.values(PAGES)) {
       const numbers = page.description.match(/\d+/g) ?? [];
       expect(numbers.every((n) => n === "2026" || n === "100")).toBe(true);

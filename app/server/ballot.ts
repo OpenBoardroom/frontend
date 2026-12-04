@@ -21,6 +21,7 @@ export type ExploreRow = {
   name: string;
   label: { text: string; at: Date } | null;
   meetingDate: string;
+  kind: string;
   itemCount: number;
 };
 
@@ -381,6 +382,7 @@ export function loadExplore(
         results_filed_at: Date | null;
         results_amended: boolean | null;
         date: string;
+        kind: string;
         item_count: string;
       }>`
         with agg as (
@@ -390,10 +392,10 @@ export function loadExplore(
                  (array_agg(results_amended order by results_filed_at desc nulls last))[1] as results_amended
           from published_meetings group by ticker),
         latest as (
-          select distinct on (ticker) ticker, id, meeting_date
+          select distinct on (ticker) ticker, id, meeting_date, kind
           from published_meetings order by ticker, meeting_date desc, id desc)
         select a.ticker, a.company_name, a.proxy_filed_at, a.results_filed_at, a.results_amended,
-               to_char(l.meeting_date, 'YYYY-MM-DD') as date,
+               to_char(l.meeting_date, 'YYYY-MM-DD') as date, l.kind,
                (select count(*) from published_ballot_items i where i.meeting_id = l.id) as item_count
         from agg a join latest l on l.ticker = a.ticker
         where true ${companyFilter} ${kindFilter}
@@ -412,6 +414,7 @@ export function loadExplore(
         name: displayName(r.company_name, r.ticker),
         label: filingLabel(r, [...forms]),
         meetingDate: r.date,
+        kind: r.kind,
         itemCount: Number(r.item_count),
       }),
     );

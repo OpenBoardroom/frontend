@@ -315,7 +315,9 @@ for (const js of [true, false]) {
         page.getByText("Most S&P 100 companies file in March and April."),
       ).toBeVisible();
       await expect(
-        page.getByRole("main").getByRole("link", { name: "Explore" }),
+        page
+          .getByRole("main")
+          .getByRole("link", { name: "Browse companies in Explore" }),
       ).toHaveAttribute("href", "/explore");
     });
 

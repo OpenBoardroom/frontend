@@ -728,17 +728,6 @@ main {
   border: 0;
 }
 
-/* Same heading size as the About page's masthead. */
-/* A long query with no spaces wraps instead of widening the page. */
-.in-development p {
-  overflow-wrap: anywhere;
-}
-
-.in-development h1 {
-  font-size: 1.6rem;
-  line-height: 1.2;
-}
-
 /* Roadmap: one timeline, top to bottom (spec 2026-11-29-roadmap-page-design.md). */
 .timeline {
   list-style: none;
@@ -849,7 +838,8 @@ main {
   padding: 16px;
 }
 
-.record .ballot-list li {
+.record .ballot-list li,
+.record .explore-list li {
   padding: 8px 0;
   border-top: 1px solid var(--ob-border);
 }
@@ -857,4 +847,73 @@ main {
 .record .corrections.log li {
   padding: 8px 0;
   border-top: 1px solid var(--ob-border);
+}
+
+/* Explore: filter tags. Company and filing-type tags differ in colour and
+   shape, so colour is never the only cue; neither colour implies a verdict. */
+.explore-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.explore-form .tags {
+  display: contents;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 10px;
+  border: 1px solid;
+  background: var(--ob-surface-alt);
+  color: var(--ob-text);
+}
+
+.tag-company {
+  border-color: var(--ob-for);
+  border-radius: 4px;
+}
+
+.tag-form {
+  border-color: var(--ob-holder);
+  border-radius: 999px;
+}
+
+.tag a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.explore-form input[type="search"] {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--ob-border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ob-text);
+  background: var(--ob-page);
+}
+
+.explore-form button {
+  padding: 6px 12px;
+  border: 1px solid var(--ob-border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ob-text);
+  background: var(--ob-surface-alt);
+  cursor: pointer;
+}
+
+.explore-list a {
+  overflow-wrap: anywhere;
 }
