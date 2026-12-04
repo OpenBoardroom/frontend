@@ -1,9 +1,9 @@
 -- Seed for the ballot pages' tests: rows in the base tables, loaded as the
 -- database owner after db/schema.sql, so the public views expose them.
 -- Public facts (names, dates, accession numbers, vote counts) come from the 2026
--- Costco and Apple filings. Marked (verify): filing dates and 8-K accession
--- numbers I could not read from the dev database; the rest is invented to cover
--- a case (BRK-B, Fixture Upcoming Co, Apple's results amendment).
+-- Costco and Apple filings. Not in the dev database: the Costco 8-K date, the Apple
+-- proxy date, and Apple's 8-K and 8-K/A accessions and dates (verify). The rest is
+-- invented to cover a case (BRK-B, Fixture Upcoming Co, Apple's results amendment).
 -- Ids are explicit so tests can name them; identity columns need OVERRIDING.
 begin;
 
@@ -18,7 +18,9 @@ insert into company_ciks (company_id, cik, valid_from)
 
 insert into filings (id, accession, company_id, form, filed_at, source_url, cik, stage) overriding system value values
   (1, '0000909832-25-000159', 1, 'DEF 14A', '2025-12-04T12:00:00Z', 'https://www.sec.gov/Archives/edgar/data/909832/000090983225000159/cost-20251204.htm', '0000909832', 'published'),
+  -- (verify) Costco 8-K filing date
   (2, '0000909832-26-000016', 1, '8-K', '2026-01-16T12:00:00Z', 'https://www.sec.gov/Archives/edgar/data/909832/000090983226000016/cost-20260115.htm', '0000909832', 'published'),
+  -- (verify) Apple proxy filing date
   (3, '0001308179-26-000008', 2, 'DEF 14A', '2026-01-08T12:00:00Z', 'https://www.sec.gov/Archives/edgar/data/320193/000130817926000008/aapl014016-def14a.htm', '0000320193', 'published'),
   -- (verify) Apple results accessions and dates
   (4, '0000320193-26-000012', 2, '8-K', '2026-02-25T12:00:00Z', 'https://www.sec.gov/Archives/edgar/data/320193/000032019326000012/aapl-20260224.htm', '0000320193', 'published'),
