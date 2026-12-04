@@ -1,7 +1,9 @@
 /**
  * Display names the rule in `displayName` gets wrong, keyed by ticker: brand
- * spellings that title-casing EDGAR's registrant name can't produce. Checked
- * against all 100 S&P 100 names in test/fixtures/company-names.json.
+ * spellings that title-casing EDGAR's registrant name can't produce. Each
+ * override follows the company's own branding, as ruled during review (Sandisk
+ * confirmed by Quinn). The fixture test pins the display name of all 100
+ * companies in test/fixtures/company-names.json.
  */
 export const COMPANY_NAMES: Record<string, string> = {
   ABBV: "AbbVie",

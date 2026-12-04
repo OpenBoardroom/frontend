@@ -874,7 +874,7 @@ main {
 }
 
 .tag-company {
-  border-color: var(--ob-for);
+  border-color: var(--ob-link);
   border-radius: 4px;
 }
 

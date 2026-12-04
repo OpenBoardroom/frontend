@@ -26,9 +26,10 @@ export function CorrectionEntry({
       After: {formatCorrectionValue(c.after)}
       <br />
       Reason:{" "}
-      {accessionLinks(c.reason, cik).map((part) =>
+      {accessionLinks(c.reason, cik).map((part, i) =>
         part.href ? (
-          <ExternalLink href={part.href} key={part.text}>
+          // biome-ignore lint/suspicious/noArrayIndexKey: the parts are a fixed split of one string, and the same accession can appear twice.
+          <ExternalLink href={part.href} key={i}>
             {part.text}
           </ExternalLink>
         ) : (

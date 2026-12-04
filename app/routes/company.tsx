@@ -18,14 +18,15 @@ import {
   type CompanyMeeting,
   loadCompany,
   pageHeaders,
+  withDb,
 } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
-import { dbFromEnv } from "~/server/db/client";
 import type { Route } from "./+types/company";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const result = await loadCompany(dbFromEnv(env), params.ticker);
+  const result = await withDb(context.get(cloudflareContext), (db) =>
+    loadCompany(db, params.ticker),
+  );
   if (!result.ok) {
     return data(
       { company: null, today: "" },

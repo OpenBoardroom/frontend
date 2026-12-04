@@ -4,6 +4,9 @@ import type { ItemCorrection } from "~/server/ballot";
 import { ExternalLink } from "./ExternalLink";
 import { CorrectedNote } from "./ItemFacts";
 
+/** The end of each pending note, which becomes the link's text. */
+const LINKED = "the proxy statement";
+
 /**
  * Layer 2: each side's case, in a box set apart from the facts. Management
  * items show the summary only. The proponent's text always comes first, then
@@ -33,13 +36,14 @@ export function ItemDiscussion({
       </p>
       {pendingNote ? (
         <p>
-          {pendingNote}
-          {proxyUrl ? (
+          {proxyUrl && pendingNote.endsWith(LINKED) ? (
             <>
-              {" "}
-              <ExternalLink href={proxyUrl}>↗</ExternalLink>
+              {pendingNote.slice(0, -LINKED.length)}
+              <ExternalLink href={proxyUrl}>{LINKED} ↗</ExternalLink>
             </>
-          ) : null}
+          ) : (
+            pendingNote
+          )}
         </p>
       ) : (
         <>

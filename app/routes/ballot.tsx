@@ -3,14 +3,14 @@ import { BallotList } from "~/components/BallotList";
 import { Unavailable } from "~/components/Unavailable";
 import { newYorkToday } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
-import { loadBallot, pageHeaders } from "~/server/ballot";
+import { loadBallot, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
-import { dbFromEnv } from "~/server/db/client";
 import type { Route } from "./+types/ballot";
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const result = await loadBallot(dbFromEnv(env), newYorkToday());
+  const result = await withDb(context.get(cloudflareContext), (db) =>
+    loadBallot(db, newYorkToday()),
+  );
   if (!result.ok) {
     return data({ rows: null }, { status: 503, headers: pageHeaders(false) });
   }

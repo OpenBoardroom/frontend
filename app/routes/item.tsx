@@ -11,18 +11,13 @@ import {
   typeLabel,
 } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
-import { loadItem, pageHeaders } from "~/server/ballot";
+import { loadItem, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
-import { dbFromEnv } from "~/server/db/client";
 import type { Route } from "./+types/item";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const result = await loadItem(
-    dbFromEnv(env),
-    params.ticker,
-    params.meetingDate,
-    params.number,
+  const result = await withDb(context.get(cloudflareContext), (db) =>
+    loadItem(db, params.ticker, params.meetingDate, params.number),
   );
   if (!result.ok) {
     return data(

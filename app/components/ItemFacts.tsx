@@ -5,6 +5,7 @@ import {
   formatDay,
   proposerLine,
   recommendationLabel,
+  sameWording,
 } from "~/lib/ballot";
 import type { ItemCorrection, ItemPage } from "~/server/ballot";
 import { ExternalLink } from "./ExternalLink";
@@ -106,7 +107,10 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
             <Row label="To pass">
               {item.vote_standard_text}
               {item.vote_standard_quote &&
-              item.vote_standard_quote !== item.vote_standard_text ? (
+              !sameWording(
+                item.vote_standard_quote,
+                item.vote_standard_text,
+              ) ? (
                 <Quote text={item.vote_standard_quote} />
               ) : null}
               <CorrectedNote
@@ -153,7 +157,7 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
           ) : upcoming ? (
             <Row label="Vote">Vote on {formatDate(meeting.date, "long")}</Row>
           ) : (
-            <Row label="Result">No results have been published yet.</Row>
+            <Row label="Result">Results not published yet</Row>
           )}
         </tbody>
       </table>

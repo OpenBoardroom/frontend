@@ -129,7 +129,21 @@ export function fieldLabel(field: string): string {
 export function formatCorrectionValue(v: unknown): string {
   if (v === null || v === undefined || v === "") return "(none)";
   if (Array.isArray(v)) return v.length === 0 ? "(none)" : v.join(", ");
+  if (typeof v === "object") return JSON.stringify(v);
   return String(v);
+}
+
+/** True when two wordings differ only in case, quote marks, trailing punctuation or spacing. */
+export function sameWording(a: string, b: string): boolean {
+  const plain = (t: string) =>
+    t
+      .toLowerCase()
+      .replace(/["'\u201c\u201d\u2018\u2019]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[.,;:!]+$/, "")
+      .trim();
+  return plain(a) === plain(b);
 }
 
 /** Splits a correction's reason so each EDGAR accession number becomes a link to its filing. */

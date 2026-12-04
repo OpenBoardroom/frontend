@@ -15,6 +15,7 @@ import {
   proposerLine,
   recommendationLabel,
   resultLine,
+  sameWording,
   shareFor,
   typeLabel,
   type VoteResult,
@@ -188,6 +189,9 @@ describe("formatCorrectionValue", () => {
   test("lists are joined with commas", () => {
     expect(formatCorrectionValue(["A", "B", "C"])).toBe("A, B, C");
   });
+  test("a plain object is shown as JSON, never [object Object]", () => {
+    expect(formatCorrectionValue({ a: 1 })).toBe('{"a":1}');
+  });
   test("null and empty are (none)", () => {
     expect(formatCorrectionValue(null)).toBe("(none)");
     expect(formatCorrectionValue([])).toBe("(none)");
@@ -334,5 +338,21 @@ describe("page formatting", () => {
     expect(recommendationLabel("against")).toBe("Against");
     expect(recommendationLabel(null)).toBe("No recommendation");
     expect(recommendationLabel("new_value")).toBe("new value");
+  });
+});
+
+describe("sameWording", () => {
+  test("ignores case, quotes, trailing punctuation and spacing", () => {
+    expect(
+      sameWording(
+        "\u201cMajority  of votes cast.\u201d",
+        "majority of votes cast",
+      ),
+    ).toBe(true);
+  });
+  test("different words differ", () => {
+    expect(
+      sameWording("Majority of votes cast", "Majority of shares outstanding"),
+    ).toBe(false);
   });
 });

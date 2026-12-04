@@ -2,14 +2,14 @@ import { data, Link } from "react-router";
 import { CorrectionEntry } from "~/components/CorrectionEntry";
 import { Unavailable } from "~/components/Unavailable";
 import { canonicalUrl } from "~/lib/site";
-import { loadCorrections, pageHeaders } from "~/server/ballot";
+import { loadCorrections, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
-import { dbFromEnv } from "~/server/db/client";
 import type { Route } from "./+types/corrections";
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const result = await loadCorrections(dbFromEnv(env));
+  const result = await withDb(context.get(cloudflareContext), (db) =>
+    loadCorrections(db),
+  );
   if (!result.ok) {
     return data(
       { corrections: null },

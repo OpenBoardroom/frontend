@@ -12,6 +12,7 @@ import {
   loadExplore,
   loadItem,
   pageHeaders,
+  withDb,
 } from "../app/server/ballot";
 import type { DB } from "../app/server/db/schema";
 
@@ -84,5 +85,63 @@ describe("pageHeaders", () => {
       "Cache-Control": "public, max-age=60, s-maxage=300",
     });
     expect(pageHeaders(false)).toEqual({ "Cache-Control": "no-store" });
+  });
+});
+
+describe("withDb", () => {
+  const env = { HYPERDRIVE: { connectionString: "postgres://x" } } as never;
+  function setup() {
+    const destroy = vi.fn(async () => {});
+    const waitUntil = vi.fn();
+    const make = vi.fn(() => ({ destroy }) as never);
+    return {
+      destroy,
+      waitUntil,
+      make,
+      cf: { env, ctx: { waitUntil } as never },
+    };
+  }
+
+  it("returns the read's value and schedules the client's closing", async () => {
+    const { destroy, waitUntil, make, cf } = setup();
+    expect(await withDb(cf, async () => 42, make)).toBe(42);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+  });
+
+  it("schedules the closing when the read throws, and rethrows", async () => {
+    const { destroy, waitUntil, make, cf } = setup();
+    await expect(
+      withDb(
+        cf,
+        async () => {
+          throw new Error("boom");
+        },
+        make,
+      ),
+    ).rejects.toThrow("boom");
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+  });
+
+  it("schedules the closing when the read times out", async () => {
+    vi.useFakeTimers();
+    const { destroy, waitUntil, make, cf } = setup();
+    const pending = withDb(cf, (db) => loadBallot(db, "2026-12-04"), make);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await pending).toEqual({ ok: false, reason: "unavailable" });
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failing close never surfaces", async () => {
+    const waitUntil = vi.fn();
+    const make = vi.fn(
+      () => ({ destroy: async () => Promise.reject(new Error("x")) }) as never,
+    );
+    expect(
+      await withDb({ env, ctx: { waitUntil } as never }, async () => 1, make),
+    ).toBe(1);
+    await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined();
   });
 });

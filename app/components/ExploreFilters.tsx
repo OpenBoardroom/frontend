@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useNavigation } from "react-router";
 import {
   addMatch,
@@ -88,6 +88,7 @@ export function ExploreFilters({
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const search = useRef<HTMLInputElement>(null);
   useEffect(() => setEnhanced(true), []);
 
   const suggestions = enhanced ? suggestQuery(text, companies) : [];
@@ -99,6 +100,12 @@ export function ExploreFilters({
     setText("");
     setOpen(false);
     setActive(0);
+  }
+
+  // A removed tag's button leaves the page, so focus moves to the search box.
+  function removeTag(href: string) {
+    navigate(href);
+    search.current?.focus();
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -136,7 +143,8 @@ export function ExploreFilters({
         className="explore-form"
         onSubmit={onSubmit}
       >
-        <ul className="tags" aria-label="Filters">
+        {/* biome-ignore lint/a11y/noRedundantRoles: `display: contents` drops the list role in Safari. */}
+        <ul className="tags" role="list" aria-label="Filters">
           {filters.companies.map((c) => (
             <Tag
               key={`c-${c}`}
@@ -147,7 +155,7 @@ export function ExploreFilters({
                 companies: filters.companies.filter((x) => x !== c),
               })}
               enhanced={enhanced}
-              onRemove={navigate}
+              onRemove={removeTag}
             />
           ))}
           {filters.forms.map((f) => (
@@ -160,7 +168,7 @@ export function ExploreFilters({
                 forms: filters.forms.filter((x) => x !== f),
               })}
               enhanced={enhanced}
-              onRemove={navigate}
+              onRemove={removeTag}
             />
           ))}
         </ul>
@@ -179,6 +187,7 @@ export function ExploreFilters({
         <div className="combobox">
           <input
             id="explore-search"
+            ref={search}
             name="q"
             type="search"
             placeholder="Search companies or filing types…"

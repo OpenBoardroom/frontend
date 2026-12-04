@@ -370,7 +370,7 @@ describe("PAGES and navigation", () => {
       { label: "Explore", to: "/explore" },
       { label: "Roadmap", to: "/roadmap" },
     ]);
-    expect(SEARCH_LABEL).toBe("Search proposals");
+    expect(SEARCH_LABEL).toBe("Search companies or filing types");
   });
 
   test("the page copy invents no counts", () => {

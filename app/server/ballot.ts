@@ -1,6 +1,6 @@
 import { type Kysely, type Selectable, sql } from "kysely";
 import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
-import { type DbResult, query } from "./db/client";
+import { type DbResult, dbFromEnv, query } from "./db/client";
 import type {
   DB,
   PublishedBallotItems,
@@ -9,6 +9,29 @@ import type {
 
 // Every read here goes through the published views and `public_corrections`,
 // as `web_ro`, in a fixed number of statements per page (never one per row).
+
+/**
+ * Runs one page's reads on a fresh client, then closes it after the response
+ * (`waitUntil`), whether the read answered, failed, or timed out, so a hung
+ * read doesn't keep its connection (as `healthz` does).
+ */
+export async function withDb<T>(
+  cf: {
+    env: { HYPERDRIVE: { connectionString: string } };
+    ctx: { waitUntil: (promise: Promise<unknown>) => void };
+  },
+  run: (db: Kysely<DB>) => Promise<T>,
+  makeDb: (env: {
+    HYPERDRIVE: { connectionString: string };
+  }) => Kysely<DB> = dbFromEnv,
+): Promise<T> {
+  const db = makeDb(cf.env);
+  try {
+    return await run(db);
+  } finally {
+    cf.ctx.waitUntil(db.destroy().catch(() => {}));
+  }
+}
 
 export type ExploreFilters = {
   companies: string[];

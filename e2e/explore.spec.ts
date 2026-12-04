@@ -10,7 +10,7 @@ const SCREENS = ".superpowers/sdd/2026-12-04-ballot-pages/screens";
 // With JavaScript the box becomes a combobox once the page hydrates; without
 // it, it stays a plain search box.
 const box = (page: Page, js = false) =>
-  page.getByRole(js ? "combobox" : "searchbox", {
+  page.getByRole("main").getByRole(js ? "combobox" : "searchbox", {
     name: "Search companies or filing types",
   });
 const rows = (page: Page) => page.locator("main ul.explore-list > li");
@@ -202,7 +202,9 @@ for (const js of [true, false]) {
       page,
     }) => {
       await page.goto("/ballot");
-      const bar = page.getByRole("searchbox", { name: "Search proposals" });
+      const bar = page.getByRole("searchbox", {
+        name: "Search companies or filing types",
+      });
       await bar.fill("apple");
       await bar.press("Enter");
       await expect(page).toHaveURL(/\/explore\?company=AAPL$/);
@@ -385,6 +387,17 @@ test.describe("explore suggestions, JavaScript on", () => {
         () => (window as unknown as { marker?: string }).marker,
       ),
     ).toBe("same page");
+  });
+
+  test("removing a tag by keyboard returns focus to the search box", async ({
+    page,
+  }) => {
+    await page.goto("/explore?company=AAPL&form=results");
+    await combo(page).waitFor();
+    await page.getByRole("button", { name: "Remove filter AAPL" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/explore\?form=results$/);
+    await expect(combo(page)).toBeFocused();
   });
 
   test("axe passes with the list open at 360 and 1280 pixels", async ({

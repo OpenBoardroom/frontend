@@ -4,21 +4,22 @@ import { Unavailable } from "~/components/Unavailable";
 import { kindLabel } from "~/lib/ballot";
 import { addMatch, exploreHref, matchQuery, parseExplore } from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
-import { loadExplore, pageHeaders } from "~/server/ballot";
+import { loadExplore, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
-import { dbFromEnv } from "~/server/db/client";
 import type { Route } from "./+types/explore";
 
 const NO_STORE = pageHeaders(false);
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const db = dbFromEnv(env);
   const url = new URL(request.url);
   const asked = parseExplore(url);
   const q = searchQuery(url);
 
-  let result = await loadExplore(db, asked);
+  // One read, with no company filter: an unknown ticker is dropped below and
+  // the rows narrowed here, so a dropped tag never costs a second query.
+  const result = await withDb(context.get(cloudflareContext), (db) =>
+    loadExplore(db, { ...asked, companies: [] }),
+  );
   if (!result.ok) {
     return data(
       { unavailable: true as const },
@@ -31,15 +32,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ...asked,
     companies: asked.companies.filter((c) => known.has(c)),
   };
-  if (filters.companies.length !== asked.companies.length) {
-    result = await loadExplore(db, filters);
-    if (!result.ok) {
-      return data(
-        { unavailable: true as const },
-        { status: 503, headers: NO_STORE },
-      );
-    }
-  }
 
   if (q) {
     const match = matchQuery(q, result.value.companies);
@@ -54,7 +46,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       unavailable: false as const,
       filters,
       companies: result.value.companies,
-      rows: result.value.rows,
+      rows:
+        filters.companies.length === 0
+          ? result.value.rows
+          : result.value.rows.filter((r) =>
+              filters.companies.includes(r.ticker.toUpperCase()),
+            ),
       noMatch: q || null,
     },
     { headers: q ? NO_STORE : pageHeaders(true) },
