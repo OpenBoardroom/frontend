@@ -1,0 +1,481 @@
+import { type Kysely, type Selectable, sql } from "kysely";
+import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
+import { type DbResult, query } from "./db/client";
+import type {
+  DB,
+  PublishedBallotItems,
+  PublishedVoteResults,
+} from "./db/schema";
+
+// Every read here goes through the published views and `public_corrections`,
+// as `web_ro`, in a fixed number of statements per page (never one per row).
+
+export type ExploreFilters = {
+  companies: string[];
+  forms: ("proxy" | "results")[];
+  sort: "latest" | "az";
+};
+
+export type ExploreRow = {
+  ticker: string;
+  name: string;
+  label: { text: string; at: Date } | null;
+  meetingDate: string;
+  itemCount: number;
+};
+
+export type ItemFields = Omit<Selectable<PublishedBallotItems>, "meeting_date">;
+
+export type CompanyItem = {
+  id: string;
+  number: string;
+  title: string;
+  type: string;
+  effect: string | null;
+  status: string;
+  leadFiler: string | null;
+  representative: string | null;
+  coFilers: string[] | null;
+  boardRecommendation: string | null;
+  hasPendingChange: boolean;
+  correctionCount: number;
+  results: VoteResult[];
+};
+
+export type CompanyMeeting = {
+  id: string;
+  date: string;
+  kind: string;
+  time: string | null;
+  format: string | null;
+  proxyUrl: string | null;
+  resultsUrl: string | null;
+  items: CompanyItem[];
+};
+
+export type CompanyPage = {
+  ticker: string;
+  cik: string;
+  name: string;
+  meetings: CompanyMeeting[];
+};
+
+export type ItemCorrection = {
+  id: string;
+  field: string;
+  before: unknown;
+  after: unknown;
+  reason: string;
+  correctedAt: Date;
+};
+
+export type ItemPage = {
+  ticker: string;
+  cik: string;
+  companyName: string;
+  meeting: {
+    id: string;
+    date: string;
+    kind: string;
+    time: string | null;
+    format: string | null;
+    proxyUrl: string | null;
+  };
+  item: ItemFields;
+  /** How many items the meeting has, for "Item 4 of 4". */
+  itemCount: number;
+  texts: { kind: string; body: string | null; origin: string | null }[];
+  results: VoteResult[];
+  corrections: ItemCorrection[];
+};
+
+export type BallotRow = {
+  ticker: string;
+  name: string;
+  meetingDate: string;
+  kind: string;
+  itemCount: number;
+};
+
+export type CorrectionRow = ItemCorrection & {
+  ticker: string;
+  cik: string;
+  companyName: string;
+  meetingDate: string;
+  number: string;
+  title: string;
+};
+
+const DATE = sql<string>`to_char(meeting_date, 'YYYY-MM-DD')`;
+// Item numbers are text ("10" sorts before "2"), so order by their digits first.
+const ITEM_ORDER = sql`nullif(regexp_replace(number, '\D', '', 'g'), '')::int`;
+
+/** A view column the view's definition never leaves null. */
+function must<T>(v: T | null | undefined): T {
+  if (v === null || v === undefined) throw new Error("unexpected null");
+  return v;
+}
+
+const num = (v: string | null): number | null =>
+  v === null ? null : Number(v);
+
+function toVoteResult(r: Selectable<PublishedVoteResults>): VoteResult {
+  return {
+    ...r,
+    abstentions: num(r.abstentions),
+    broker_non_votes: num(r.broker_non_votes),
+    votes_against: num(r.votes_against),
+    votes_for: num(r.votes_for),
+    votes_one_year: num(r.votes_one_year),
+    votes_three_years: num(r.votes_three_years),
+    votes_two_years: num(r.votes_two_years),
+    votes_withheld: num(r.votes_withheld),
+  };
+}
+
+const upper = (s: string) => s.toUpperCase();
+
+export function loadCompany(
+  db: Kysely<DB>,
+  ticker: string,
+): Promise<DbResult<CompanyPage | null>> {
+  return query(db, async (db) => {
+    const meetings = await db
+      .selectFrom("published_meetings")
+      .select([
+        "id",
+        "ticker",
+        "cik",
+        "company_name",
+        "kind",
+        "meeting_time",
+        "format",
+        "source_url",
+        DATE.as("date"),
+      ])
+      .where(sql<string>`upper(ticker)`, "=", upper(ticker))
+      .orderBy("meeting_date", "desc")
+      .orderBy("id", "desc")
+      .execute();
+    const first = meetings[0];
+    if (!first) return null;
+    const meetingIds = meetings.map((m) => must(m.id));
+    const items = await db
+      .selectFrom("published_ballot_items")
+      .selectAll()
+      .where("meeting_id", "in", meetingIds)
+      .orderBy(ITEM_ORDER)
+      .orderBy("id")
+      .execute();
+    const itemIds = items.map((i) => must(i.id));
+    const [results, corrections] =
+      itemIds.length === 0
+        ? [[], []]
+        : await Promise.all([
+            db
+              .selectFrom("published_vote_results")
+              .selectAll()
+              .where("ballot_item_id", "in", itemIds)
+              .orderBy("nominee_position")
+              .orderBy("id")
+              .execute(),
+            db
+              .selectFrom("public_corrections")
+              .select(["ballot_item_id", sql<string>`count(*)`.as("n")])
+              .where("ballot_item_id", "in", itemIds)
+              .groupBy("ballot_item_id")
+              .execute(),
+          ]);
+    const resultsByItem = new Map<string, VoteResult[]>();
+    for (const r of results) {
+      const list = resultsByItem.get(must(r.ballot_item_id)) ?? [];
+      list.push(toVoteResult(r));
+      resultsByItem.set(must(r.ballot_item_id), list);
+    }
+    const countByItem = new Map(
+      corrections.map((c) => [must(c.ballot_item_id), Number(c.n)]),
+    );
+    const resultsUrlOf = (ids: string[]): string | null => {
+      for (const id of ids) {
+        const url = results.find(
+          (r) => r.ballot_item_id === id && r.source_url,
+        )?.source_url;
+        if (url) return url;
+      }
+      return null;
+    };
+    return {
+      ticker: must(first.ticker),
+      cik: must(first.cik),
+      name: displayName(must(first.company_name), must(first.ticker)),
+      meetings: meetings.map((m): CompanyMeeting => {
+        const own = items.filter((i) => i.meeting_id === m.id);
+        return {
+          id: must(m.id),
+          date: m.date,
+          kind: must(m.kind),
+          time: m.meeting_time,
+          format: m.format,
+          proxyUrl: m.source_url,
+          resultsUrl: resultsUrlOf(own.map((i) => must(i.id))),
+          items: own.map(
+            (i): CompanyItem => ({
+              id: must(i.id),
+              number: must(i.number),
+              title: must(i.title),
+              type: must(i.type),
+              effect: i.effect,
+              status: must(i.status),
+              leadFiler: i.lead_filer,
+              representative: i.representative,
+              coFilers: i.co_filers,
+              boardRecommendation: i.board_recommendation,
+              hasPendingChange: i.has_pending_change ?? false,
+              correctionCount: countByItem.get(must(i.id)) ?? 0,
+              results: resultsByItem.get(must(i.id)) ?? [],
+            }),
+          ),
+        };
+      }),
+    };
+  });
+}
+
+export function loadItem(
+  db: Kysely<DB>,
+  ticker: string,
+  meetingDate: string,
+  number: string,
+): Promise<DbResult<ItemPage | null>> {
+  return query(db, async (db) => {
+    const row = await db
+      .selectFrom("published_ballot_items")
+      .selectAll()
+      .where(sql<string>`upper(ticker)`, "=", upper(ticker))
+      .where(DATE, "=", meetingDate)
+      .where("number", "=", number)
+      .executeTakeFirst();
+    if (!row) return null;
+    const { meeting_date: _date, ...item } = row;
+    const itemId = must(item.id);
+    const meetingId = must(item.meeting_id);
+    const [meeting, count, texts, results, corrections] = await Promise.all([
+      db
+        .selectFrom("published_meetings")
+        .select(["id", "kind", "meeting_time", "format", "source_url"])
+        .where("id", "=", meetingId)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("published_ballot_items")
+        .select(sql<string>`count(*)`.as("n"))
+        .where("meeting_id", "=", meetingId)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("published_item_texts")
+        .select(["kind", "body", "origin"])
+        .where("ballot_item_id", "=", itemId)
+        .orderBy("kind")
+        .execute(),
+      db
+        .selectFrom("published_vote_results")
+        .selectAll()
+        .where("ballot_item_id", "=", itemId)
+        .orderBy("nominee_position")
+        .orderBy("id")
+        .execute(),
+      db
+        .selectFrom("public_corrections")
+        .select(["id", "field", "before", "after", "reason", "corrected_at"])
+        .where("ballot_item_id", "=", itemId)
+        .orderBy("corrected_at", "desc")
+        .orderBy("id", "desc")
+        .execute(),
+    ]);
+    return {
+      ticker: must(item.ticker),
+      cik: must(item.cik),
+      companyName: displayName(must(item.company_name), must(item.ticker)),
+      meeting: {
+        id: must(meeting.id),
+        date: meetingDate,
+        kind: must(meeting.kind),
+        time: meeting.meeting_time,
+        format: meeting.format,
+        proxyUrl: meeting.source_url,
+      },
+      item,
+      itemCount: Number(count.n),
+      texts: texts.map((t) => ({
+        kind: must(t.kind),
+        body: t.body,
+        origin: t.origin,
+      })),
+      results: results.map(toVoteResult),
+      corrections: corrections.map((c) => ({
+        id: must(c.id),
+        field: must(c.field),
+        before: c.before,
+        after: c.after,
+        reason: must(c.reason),
+        correctedAt: must(c.corrected_at),
+      })),
+    };
+  });
+}
+
+/** Meetings on or after `today` (YYYY-MM-DD, New York's date), soonest first. */
+export function loadBallot(
+  db: Kysely<DB>,
+  today: string,
+): Promise<DbResult<BallotRow[]>> {
+  return query(db, async (db) => {
+    const rows = await sql<{
+      ticker: string;
+      company_name: string;
+      date: string;
+      kind: string;
+      item_count: string;
+    }>`
+      select m.ticker, m.company_name, to_char(m.meeting_date, 'YYYY-MM-DD') as date,
+             m.kind, count(i.id) as item_count
+      from published_meetings m
+      left join published_ballot_items i on i.meeting_id = m.id
+      where m.meeting_date >= ${today}::date
+      group by m.id, m.ticker, m.company_name, m.meeting_date, m.kind
+      order by m.meeting_date, m.ticker`.execute(db);
+    return rows.rows.map((r) => ({
+      ticker: r.ticker,
+      name: displayName(r.company_name, r.ticker),
+      meetingDate: r.date,
+      kind: r.kind,
+      itemCount: Number(r.item_count),
+    }));
+  });
+}
+
+/**
+ * One row per company, ordered in SQL by its latest filing of the chosen kinds
+ * (both when `forms` is empty). A company with none of them is left out when
+ * a kind is chosen.
+ */
+export function loadExplore(
+  db: Kysely<DB>,
+  f: ExploreFilters,
+): Promise<
+  DbResult<{
+    rows: ExploreRow[];
+    companies: { ticker: string; name: string }[];
+  }>
+> {
+  const proxy = f.forms.length === 0 || f.forms.includes("proxy");
+  const results = f.forms.length === 0 || f.forms.includes("results");
+  const key =
+    proxy && results
+      ? sql`greatest(a.proxy_filed_at, a.results_filed_at)`
+      : proxy
+        ? sql`a.proxy_filed_at`
+        : sql`a.results_filed_at`;
+  const companyFilter =
+    f.companies.length > 0
+      ? sql`and upper(a.ticker) in (${sql.join(f.companies.map(upper))})`
+      : sql``;
+  const kindFilter = f.forms.length > 0 ? sql`and ${key} is not null` : sql``;
+  return query(db, async (db) => {
+    const [rows, all] = await Promise.all([
+      sql<{
+        ticker: string;
+        company_name: string;
+        proxy_filed_at: Date | null;
+        results_filed_at: Date | null;
+        results_amended: boolean | null;
+        date: string;
+        item_count: string;
+      }>`
+        with agg as (
+          select ticker, max(company_name) as company_name,
+                 max(proxy_filed_at) as proxy_filed_at,
+                 max(results_filed_at) as results_filed_at,
+                 (array_agg(results_amended order by results_filed_at desc nulls last))[1] as results_amended
+          from published_meetings group by ticker),
+        latest as (
+          select distinct on (ticker) ticker, id, meeting_date
+          from published_meetings order by ticker, meeting_date desc, id desc)
+        select a.ticker, a.company_name, a.proxy_filed_at, a.results_filed_at, a.results_amended,
+               to_char(l.meeting_date, 'YYYY-MM-DD') as date,
+               (select count(*) from published_ballot_items i where i.meeting_id = l.id) as item_count
+        from agg a join latest l on l.ticker = a.ticker
+        where true ${companyFilter} ${kindFilter}
+        order by ${key} desc nulls last, a.ticker`.execute(db),
+      db
+        .selectFrom("published_meetings")
+        .select(["ticker", "company_name"])
+        .distinct()
+        .execute(),
+    ]);
+    const forms =
+      f.forms.length === 0 ? (["proxy", "results"] as const) : f.forms;
+    const out = rows.rows.map(
+      (r): ExploreRow => ({
+        ticker: r.ticker,
+        name: displayName(r.company_name, r.ticker),
+        label: filingLabel(r, [...forms]),
+        meetingDate: r.date,
+        itemCount: Number(r.item_count),
+      }),
+    );
+    if (f.sort === "az") out.sort((a, b) => a.name.localeCompare(b.name));
+    const byName = (a: { name: string }, b: { name: string }) =>
+      a.name.localeCompare(b.name);
+    return {
+      rows: out,
+      companies: all
+        .map((c) => ({
+          ticker: must(c.ticker),
+          name: displayName(must(c.company_name), must(c.ticker)),
+        }))
+        .sort(byName),
+    };
+  });
+}
+
+/** Every published correction, newest first. */
+export function loadCorrections(
+  db: Kysely<DB>,
+): Promise<DbResult<CorrectionRow[]>> {
+  return query(db, async (db) => {
+    const rows = await sql<{
+      id: string;
+      ticker: string;
+      cik: string;
+      company_name: string;
+      date: string;
+      number: string;
+      title: string;
+      field: string;
+      before: unknown;
+      after: unknown;
+      reason: string;
+      corrected_at: Date;
+    }>`
+      select c.id, c.ticker, m.cik, m.company_name,
+             to_char(c.meeting_date, 'YYYY-MM-DD') as date,
+             c.number, c.title, c.field, c.before, c.after, c.reason, c.corrected_at
+      from public_corrections c
+      join published_meetings m on m.ticker = c.ticker and m.meeting_date = c.meeting_date
+      order by c.corrected_at desc, c.id desc`.execute(db);
+    return rows.rows.map((r) => ({
+      id: r.id,
+      ticker: r.ticker,
+      cik: r.cik,
+      companyName: displayName(r.company_name, r.ticker),
+      meetingDate: r.date,
+      number: r.number,
+      title: r.title,
+      field: r.field,
+      before: r.before,
+      after: r.after,
+      reason: r.reason,
+      correctedAt: r.corrected_at,
+    }));
+  });
+}

@@ -1,0 +1,159 @@
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  loadBallot,
+  loadCompany,
+  loadCorrections,
+  loadExplore,
+  loadItem,
+} from "../app/server/ballot";
+import { createDb } from "../app/server/db/client";
+
+// Runs against the seeded database (scripts/e2e-db.sh) as `web_ro`. Not
+// TEST_DATABASE_URL: CI's schema job sets that against an unseeded database.
+const url = (
+  globalThis as { process?: { env: Record<string, string | undefined> } }
+).process?.env.BALLOT_TEST_DATABASE_URL;
+
+async function value<T>(p: Promise<{ ok: boolean } | { ok: true; value: T }>) {
+  const r = (await p) as { ok: boolean; value?: T };
+  expect(r.ok).toBe(true);
+  return r.value as T;
+}
+
+describe.skipIf(!url)("ballot reads against the seed", () => {
+  const db = createDb(url ?? "");
+  afterAll(async () => {
+    await db.destroy();
+  });
+
+  it("finds a company by ticker, in any case", async () => {
+    const a = await value(loadCompany(db, "BRK-B"));
+    const b = await value(loadCompany(db, "brk-b"));
+    expect(a?.ticker).toBe("BRK-B");
+    expect(b?.ticker).toBe("BRK-B");
+    expect(a?.cik).toBe("0001067983");
+    expect(a?.name).toBe("Berkshire Hathaway");
+    expect(await value(loadCompany(db, "NOPE"))).toBeNull();
+  });
+
+  it("lists a company's meetings newest first with items, results and correction counts", async () => {
+    const c = await value(loadCompany(db, "COST"));
+    expect(c?.meetings.map((m) => m.date)).toEqual(["2026-01-15"]);
+    const items = c?.meetings[0]?.items ?? [];
+    expect(items.map((i) => i.number)).toEqual(["1", "2", "3", "4"]);
+    const four = items[3];
+    expect(four?.correctionCount).toBe(1);
+    expect(four?.results).toHaveLength(1);
+    expect(four?.results[0]?.votes_for).toBe(4058782);
+    expect(c?.meetings[0]?.resultsUrl).toContain("cost-20260115");
+    const aapl = await value(loadCompany(db, "AAPL"));
+    const director = aapl?.meetings[0]?.items.find((i) => i.number === "1");
+    expect(director?.results.map((r) => r.nominee_name)).toEqual([
+      "Wanda Austin",
+      "Tim Cook",
+      "Alex Gorsky",
+    ]);
+    const brk = await value(loadCompany(db, "BRK-B"));
+    expect(
+      brk?.meetings[0]?.items.find((i) => i.number === "3")?.hasPendingChange,
+    ).toBe(true);
+  });
+
+  it("returns Costco item 4 with three texts, one result and its correction", async () => {
+    const i = await value(loadItem(db, "cost", "2026-01-15", "4"));
+    expect(i?.cik).toBe("0000909832");
+    expect(i?.item.title).toBe(
+      "Report on Financial Risks and Costs of Climate Commitments",
+    );
+    expect(i?.texts).toHaveLength(3);
+    expect(i?.results).toHaveLength(1);
+    expect(i?.itemCount).toBe(4);
+    expect(i?.corrections.map((c) => c.field)).toEqual(["lead_filer"]);
+    expect(i?.meeting.date).toBe("2026-01-15");
+  });
+
+  it("puts nominees in position order and omits unapproved texts", async () => {
+    const a = await value(loadItem(db, "AAPL", "2026-02-24", "1"));
+    expect(a?.results.map((r) => r.nominee_name)).toEqual([
+      "Wanda Austin",
+      "Tim Cook",
+      "Alex Gorsky",
+    ]);
+    const c = await value(loadItem(db, "COST", "2026-01-15", "2"));
+    expect(c?.texts.map((t) => t.body)).toEqual([
+      "Shareholders are asked to ratify the Board's selection of the independent registered public accounting firm.",
+    ]);
+  });
+
+  it("returns null for an unknown item", async () => {
+    expect(await value(loadItem(db, "COST", "2026-01-15", "99"))).toBeNull();
+    expect(await value(loadItem(db, "COST", "2020-01-01", "1"))).toBeNull();
+  });
+
+  it("lists upcoming meetings", async () => {
+    const rows = await value(loadBallot(db, "2026-12-04"));
+    expect(rows).toEqual([
+      expect.objectContaining({
+        ticker: "FIXT",
+        meetingDate: "2099-06-01",
+        itemCount: 2,
+      }),
+    ]);
+  });
+
+  it("orders Explore by the latest filing, with labels", async () => {
+    const r = await value(
+      loadExplore(db, { companies: [], forms: [], sort: "latest" }),
+    );
+    expect(r.rows.map((x) => x.ticker)).toEqual([
+      "FIXT",
+      "BRK-B",
+      "AAPL",
+      "COST",
+    ]);
+    const labels = Object.fromEntries(
+      r.rows.map((x) => [x.ticker, x.label?.text]),
+    );
+    // An 8-K/A with no earlier report amends nothing.
+    expect(labels["BRK-B"]).toMatch(/^Results filed /);
+    expect(labels.AAPL).toMatch(/^Results amended /);
+    expect(labels.COST).toMatch(/^Results filed /);
+    expect(labels.FIXT).toMatch(/^Proxy filed /);
+    expect(r.rows.find((x) => x.ticker === "COST")?.itemCount).toBe(4);
+    expect(r.companies.map((c) => c.ticker)).toEqual([
+      "AAPL",
+      "BRK-B",
+      "COST",
+      "FIXT",
+    ]);
+  });
+
+  it("leaves out companies without results when only results are chosen", async () => {
+    const r = await value(
+      loadExplore(db, { companies: [], forms: ["results"], sort: "latest" }),
+    );
+    expect(r.rows.map((x) => x.ticker)).not.toContain("FIXT");
+    expect(r.rows).toHaveLength(3);
+    expect(r.rows.every((x) => x.label?.text.startsWith("Results"))).toBe(true);
+  });
+
+  it("filters by company and sorts A to Z", async () => {
+    const one = await value(
+      loadExplore(db, { companies: ["aapl"], forms: [], sort: "latest" }),
+    );
+    expect(one.rows.map((x) => x.ticker)).toEqual(["AAPL"]);
+    const az = await value(
+      loadExplore(db, { companies: [], forms: [], sort: "az" }),
+    );
+    expect(az.rows.map((x) => x.name)).toEqual(
+      [...az.rows.map((x) => x.name)].sort(),
+    );
+  });
+
+  it("lists corrections newest first", async () => {
+    const rows = await value(loadCorrections(db));
+    expect(rows.map((r) => r.field)).toEqual(["nominees", "lead_filer"]);
+    expect(rows[0]?.cik).toBe("0000320193");
+    expect(rows[0]?.ticker).toBe("AAPL");
+  });
+});
