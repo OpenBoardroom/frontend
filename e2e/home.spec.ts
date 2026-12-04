@@ -164,4 +164,9 @@ test("the strip reads as one sentence", async ({ page }) => {
     await expect(hidden).toHaveAttribute("aria-hidden", "true");
   }
   await expect(panel.locator(".strip-marks, .strip-bar")).toHaveCount(2);
+  // The bar counts milestones: 3 of 9 done (spec update 2026-12-04).
+  await expect(panel.locator(".strip-fill")).toHaveAttribute(
+    "style",
+    /width: ?33\.33/,
+  );
 });
