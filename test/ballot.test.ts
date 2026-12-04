@@ -1,0 +1,294 @@
+import { describe, expect, test } from "vitest";
+import {
+  accessionLinks,
+  discussionFor,
+  displayName,
+  fieldLabel,
+  filingLabel,
+  formatCorrectionValue,
+  proposerLine,
+  resultLine,
+  shareFor,
+  type VoteResult,
+} from "../app/lib/ballot";
+
+const NO_OUTCOME_NOTE =
+  "The company's report gives the counts but doesn't state the outcome.";
+
+describe("proposerLine", () => {
+  const base = {
+    type: "shareholder",
+    lead_filer: null,
+    representative: null,
+    co_filers: null,
+  };
+  test("lead filer with co-filers", () => {
+    expect(
+      proposerLine({
+        ...base,
+        lead_filer: "Alpha Fund",
+        co_filers: ["Beta Trust", "Gamma LP"],
+      }),
+    ).toBe("submitted by Alpha Fund, with Beta Trust and Gamma LP");
+  });
+  test("lead filer alone", () => {
+    expect(proposerLine({ ...base, lead_filer: "Alpha Fund" })).toBe(
+      "submitted by Alpha Fund",
+    );
+  });
+  test("representative only", () => {
+    expect(proposerLine({ ...base, representative: "John Doe" })).toBe(
+      "submitted by John Doe on behalf of an unnamed client",
+    );
+  });
+  test("nobody named", () => {
+    expect(proposerLine(base)).toBe(
+      "submitted by a shareholder the company did not name",
+    );
+  });
+  test("management items have no proposer line", () => {
+    expect(proposerLine({ ...base, type: "management" })).toBeNull();
+  });
+});
+
+describe("shareFor", () => {
+  test("Costco item 4 is 1.4 percent", () => {
+    expect(shareFor({ votes_for: 4058782, votes_against: 279690631 })).toBe(
+      1.4,
+    );
+  });
+  test("no votes for or against gives null", () => {
+    expect(shareFor({ votes_for: 0, votes_against: 0 })).toBeNull();
+    expect(shareFor({ votes_for: null, votes_against: null })).toBeNull();
+  });
+});
+
+const result = (outcome: string | null): VoteResult =>
+  ({
+    outcome,
+  }) as VoteResult;
+
+describe("resultLine", () => {
+  test.each([
+    ["passed", "Passed"],
+    ["failed", "Failed"],
+    ["elected", "Elected"],
+    ["not_elected", "Not elected"],
+    ["not_presented", "Not presented at the meeting"],
+    ["one_year", "Every year"],
+    ["two_years", "Every two years"],
+    ["three_years", "Every three years"],
+  ])("%s is labelled %s", (outcome, label) => {
+    expect(resultLine(result(outcome))).toEqual({ outcome: label, note: null });
+  });
+  test("no stated outcome gives the note", () => {
+    expect(resultLine(result(null))).toEqual({
+      outcome: null,
+      note: NO_OUTCOME_NOTE,
+    });
+  });
+});
+
+describe("discussionFor", () => {
+  const t = (kind: string, body: string, origin = "model") => ({
+    kind,
+    body,
+    origin,
+  });
+  const MODEL = "Drafted with AI from the proxy and checked by a person";
+  test("shareholder with all texts", () => {
+    const d = discussionFor("shareholder", [
+      t("summary", "S"),
+      t("proponent_argument", "P"),
+      t("board_argument", "B"),
+    ]);
+    expect(d).toEqual({
+      summary: { body: "S", originNote: MODEL },
+      proponent: { body: "P", originNote: MODEL },
+      board: { body: "B", originNote: MODEL },
+      pendingNote: null,
+    });
+  });
+  test("shareholder with none is pending", () => {
+    expect(discussionFor("shareholder", []).pendingNote).toBe(
+      "The summary and each side's arguments are being reviewed and will appear here. Until then, read both sides in the proxy statement",
+    );
+  });
+  test("management with empty arguments gives the summary only", () => {
+    const d = discussionFor("management", [
+      t("summary", "S"),
+      t("proponent_argument", ""),
+      t("board_argument", ""),
+    ]);
+    expect(d.summary?.body).toBe("S");
+    expect(d.proponent).toBeNull();
+    expect(d.board).toBeNull();
+    expect(d.pendingNote).toBeNull();
+  });
+  test("management never returns arguments even when present", () => {
+    const d = discussionFor("management", [
+      t("summary", "S"),
+      t("board_argument", "B"),
+    ]);
+    expect(d.board).toBeNull();
+  });
+  test("management with none is pending", () => {
+    expect(discussionFor("management", []).pendingNote).toBe(
+      "The summary is being reviewed and will appear here. Until then, read the item in the proxy statement",
+    );
+  });
+  test("a reviewer summary says so", () => {
+    expect(
+      discussionFor("management", [t("summary", "S", "reviewer")]).summary
+        ?.originNote,
+    ).toBe("Written by a reviewer");
+  });
+  test("a shareholder item with only a summary is not pending", () => {
+    const d = discussionFor("shareholder", [t("summary", "S")]);
+    expect(d.summary?.body).toBe("S");
+    expect(d.pendingNote).toBeNull();
+  });
+});
+
+describe("fieldLabel", () => {
+  test.each([
+    ["vote_standard_text", "What it takes to pass"],
+    ["status", "Status"],
+    ["lead_filer", "Submitted by"],
+    ["representative", "Represented by"],
+    ["nominees", "Nominees"],
+    ["summary", "Summary"],
+    ["vote_base", "Votes counted toward the result"],
+  ])("%s is labelled %s", (field, label) => {
+    expect(fieldLabel(field)).toBe(label);
+  });
+  test("an unmapped field shows its name with spaces", () => {
+    expect(fieldLabel("some_new_field")).toBe("some new field");
+  });
+});
+
+describe("formatCorrectionValue", () => {
+  test("strings as written", () => {
+    expect(formatCorrectionValue("Majority of votes cast")).toBe(
+      "Majority of votes cast",
+    );
+  });
+  test("the JSON string active is shown without quotes", () => {
+    expect(formatCorrectionValue("active")).toBe("active");
+  });
+  test("lists are joined with commas", () => {
+    expect(formatCorrectionValue(["A", "B", "C"])).toBe("A, B, C");
+  });
+  test("null and empty are (none)", () => {
+    expect(formatCorrectionValue(null)).toBe("(none)");
+    expect(formatCorrectionValue([])).toBe("(none)");
+    expect(formatCorrectionValue("")).toBe("(none)");
+  });
+});
+
+describe("accessionLinks", () => {
+  test("links an accession number to the filing on EDGAR", () => {
+    expect(
+      accessionLinks("supplement 0001104659-26-055646", "0000753308"),
+    ).toEqual([
+      { text: "supplement " },
+      {
+        text: "0001104659-26-055646",
+        href: "https://www.sec.gov/Archives/edgar/data/753308/000110465926055646/",
+      },
+    ]);
+  });
+  test("a reason without one is a single plain part", () => {
+    expect(accessionLinks("typo", "0000753308")).toEqual([{ text: "typo" }]);
+  });
+  test("text after the number is kept", () => {
+    const parts = accessionLinks("per 0001104659-26-055646 (DEFA14A)", "1");
+    expect(parts.map((p) => p.text).join("")).toBe(
+      "per 0001104659-26-055646 (DEFA14A)",
+    );
+  });
+});
+
+describe("displayName", () => {
+  test.each([
+    ["COSTCO WHOLESALE CORP /NEW", "COST", "Costco Wholesale"],
+    ["APPLE INC.", "AAPL", "Apple"],
+    ["MICROSOFT CORP", "MSFT", "Microsoft"],
+    ["ABBVIE INC.", "ABBV", "AbbVie"],
+    ["BOEING CO", "BA", "Boeing"],
+    ["3M CO", "MMM", "3M"],
+    ["ELI LILLY & Co", "LLY", "Eli Lilly"],
+    ["ALPHABET INC.", "GOOGL", "Alphabet"],
+    ["SOME CO /DE/", "ZZZ", "Some"],
+    ["JPMORGAN CHASE & CO", "JPM", "JPMorgan Chase"],
+    ["EXXON MOBIL CORP", "XOM", "Exxon Mobil"],
+  ])("%s becomes %s", (name, ticker, shown) => {
+    expect(displayName(name, ticker)).toBe(shown);
+  });
+});
+
+describe("filingLabel", () => {
+  const NOW = new Date("2026-12-20T12:00:00Z");
+  const proxy = new Date("2026-11-25T15:00:00Z");
+  const results = new Date("2026-12-10T15:00:00Z");
+  const base = {
+    proxy_filed_at: proxy,
+    results_filed_at: results,
+    results_amended: false,
+  };
+  test("the later filing sets the label", () => {
+    expect(filingLabel(base, ["proxy", "results"], NOW)).toEqual({
+      text: "Results filed Dec 10",
+      at: results,
+    });
+  });
+  test("the proxy wins when it is later", () => {
+    expect(
+      filingLabel(
+        { ...base, proxy_filed_at: new Date("2026-12-11T15:00:00Z") },
+        ["proxy", "results"],
+        NOW,
+      )?.text,
+    ).toBe("Proxy filed Dec 11");
+  });
+  test("a tie goes to results", () => {
+    expect(
+      filingLabel(
+        { ...base, proxy_filed_at: results },
+        ["proxy", "results"],
+        NOW,
+      )?.text,
+    ).toBe("Results filed Dec 10");
+  });
+  test("an amendment says amended", () => {
+    expect(
+      filingLabel({ ...base, results_amended: true }, ["results"], NOW)?.text,
+    ).toBe("Results amended Dec 10");
+  });
+  test("proxy only", () => {
+    expect(filingLabel(base, ["proxy"], NOW)).toEqual({
+      text: "Proxy filed Nov 25",
+      at: proxy,
+    });
+  });
+  test("results only with no results is null", () => {
+    expect(
+      filingLabel({ ...base, results_filed_at: null }, ["results"], NOW),
+    ).toBeNull();
+  });
+  test("dates use New York time", () => {
+    const late = new Date("2026-12-11T03:00:00Z"); // 10pm Dec 10 in New York
+    expect(
+      filingLabel({ ...base, results_filed_at: late }, ["results"], NOW)?.text,
+    ).toBe("Results filed Dec 10");
+  });
+  test("a date outside the current year shows the year", () => {
+    expect(
+      filingLabel(
+        { ...base, results_filed_at: new Date("2025-12-10T15:00:00Z") },
+        ["results"],
+        NOW,
+      )?.text,
+    ).toBe("Results filed Dec 10, 2025");
+  });
+});

@@ -1,0 +1,220 @@
+import type { Selectable } from "kysely";
+import { COMPANY_NAMES } from "../content/company-names";
+import { CORRECTION_FIELDS } from "../content/correction-fields";
+import type { PublishedVoteResults } from "../server/db/schema";
+
+/** A vote-results row with its counts as numbers (the database sends int8 as text). */
+type CountKey =
+  | "abstentions"
+  | "broker_non_votes"
+  | "votes_against"
+  | "votes_for"
+  | "votes_one_year"
+  | "votes_three_years"
+  | "votes_two_years"
+  | "votes_withheld";
+
+export type VoteResult = Omit<Selectable<PublishedVoteResults>, CountKey> & {
+  [K in CountKey]: number | null;
+};
+
+export type ItemText = {
+  kind: string;
+  body: string | null;
+  origin: string | null;
+};
+export type Text = { body: string; originNote: string };
+
+const NO_OUTCOME_NOTE =
+  "The company's report gives the counts but doesn't state the outcome.";
+
+const OUTCOME_LABELS: Record<string, string> = {
+  passed: "Passed",
+  failed: "Failed",
+  elected: "Elected",
+  not_elected: "Not elected",
+  not_presented: "Not presented at the meeting",
+  one_year: "Every year",
+  two_years: "Every two years",
+  three_years: "Every three years",
+};
+
+const ORIGIN_NOTES: Record<string, string> = {
+  model: "Drafted with AI from the proxy and checked by a person",
+  reviewer: "Written by a reviewer",
+};
+
+const SHAREHOLDER_PENDING =
+  "The summary and each side's arguments are being reviewed and will appear here. Until then, read both sides in the proxy statement";
+const MANAGEMENT_PENDING =
+  "The summary is being reviewed and will appear here. Until then, read the item in the proxy statement";
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export function proposerLine(i: {
+  type: string;
+  lead_filer: string | null;
+  representative: string | null;
+  co_filers: string[] | null;
+}): string | null {
+  if (i.type === "management") return null;
+  if (i.lead_filer) {
+    const co = i.co_filers ?? [];
+    return co.length > 0
+      ? `submitted by ${i.lead_filer}, with ${joinNames(co)}`
+      : `submitted by ${i.lead_filer}`;
+  }
+  if (i.representative) {
+    return `submitted by ${i.representative} on behalf of an unnamed client`;
+  }
+  return "submitted by a shareholder the company did not name";
+}
+
+/** Share of votes for among votes for or against, to one decimal place. */
+export function shareFor(r: {
+  votes_for: number | null;
+  votes_against: number | null;
+}): number | null {
+  const total = (r.votes_for ?? 0) + (r.votes_against ?? 0);
+  if (total === 0) return null;
+  return Math.round(((r.votes_for ?? 0) / total) * 1000) / 10;
+}
+
+/** The company's own outcome, never one the site computes. */
+export function resultLine(r: VoteResult): {
+  outcome: string | null;
+  note: string | null;
+} {
+  if (r.outcome === null) return { outcome: null, note: NO_OUTCOME_NOTE };
+  return { outcome: OUTCOME_LABELS[r.outcome] ?? r.outcome, note: null };
+}
+
+export function discussionFor(
+  type: string,
+  texts: ItemText[],
+): {
+  summary: Text | null;
+  proponent: Text | null;
+  board: Text | null;
+  pendingNote: string | null;
+} {
+  const pick = (kind: string): Text | null => {
+    const t = texts.find((x) => x.kind === kind);
+    if (!t?.body) return null;
+    return {
+      body: t.body,
+      originNote: ORIGIN_NOTES[t.origin ?? ""] ?? "",
+    };
+  };
+  const management = type === "management";
+  const summary = pick("summary");
+  const proponent = management ? null : pick("proponent_argument");
+  const board = management ? null : pick("board_argument");
+  const pendingNote =
+    summary || proponent || board
+      ? null
+      : management
+        ? MANAGEMENT_PENDING
+        : SHAREHOLDER_PENDING;
+  return { summary, proponent, board, pendingNote };
+}
+
+export function fieldLabel(field: string): string {
+  return CORRECTION_FIELDS[field] ?? field.replaceAll("_", " ");
+}
+
+export function formatCorrectionValue(v: unknown): string {
+  if (v === null || v === undefined || v === "") return "(none)";
+  if (Array.isArray(v)) return v.length === 0 ? "(none)" : v.join(", ");
+  return String(v);
+}
+
+/** Splits a correction's reason so each EDGAR accession number becomes a link to its filing. */
+export function accessionLinks(
+  reason: string,
+  cik: string,
+): { text: string; href?: string }[] {
+  const parts: { text: string; href?: string }[] = [];
+  const pattern = /\d{10}-\d{2}-\d{6}/g;
+  const bareCik = cik.replace(/^0+/, "");
+  let last = 0;
+  for (const m of reason.matchAll(pattern)) {
+    if (m.index > last) parts.push({ text: reason.slice(last, m.index) });
+    parts.push({
+      text: m[0],
+      href: `https://www.sec.gov/Archives/edgar/data/${bareCik}/${m[0].replaceAll("-", "")}/`,
+    });
+    last = m.index + m[0].length;
+  }
+  if (last < reason.length) parts.push({ text: reason.slice(last) });
+  return parts.length > 0 ? parts : [{ text: reason }];
+}
+
+const SUFFIXES = new Set([
+  "INC",
+  "CORP",
+  "CORPORATION",
+  "CO",
+  "LTD",
+  "PLC",
+  "LLC",
+  "LP",
+  "&",
+]);
+
+/** EDGAR's upper-case registrant name as the site shows it. */
+export function displayName(companyName: string, ticker: string): string {
+  const override = COMPANY_NAMES[ticker];
+  if (override) return override;
+  const words = companyName
+    .toUpperCase()
+    .replace(/\/[A-Z]*\/?/g, " ")
+    .replace(/[.,]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  while (words.length > 1 && SUFFIXES.has(words[words.length - 1] ?? "")) {
+    words.pop();
+  }
+  return words.map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(" ");
+}
+
+const NY = "America/New_York";
+
+/**
+ * Which filing sets a company's place in Explore, and its label. Only the
+ * filing kinds in `forms` count; the later one wins and a tie goes to results.
+ */
+export function filingLabel(
+  m: {
+    proxy_filed_at: Date | null;
+    results_filed_at: Date | null;
+    results_amended: boolean | null;
+  },
+  forms: ("proxy" | "results")[],
+  now: Date = new Date(),
+): { text: string; at: Date } | null {
+  const proxy = forms.includes("proxy") ? m.proxy_filed_at : null;
+  const results = forms.includes("results") ? m.results_filed_at : null;
+  if (!proxy && !results) return null;
+  const useResults = results !== null && (proxy === null || results >= proxy);
+  const at = (useResults ? results : proxy) as Date;
+  const verb = useResults
+    ? m.results_amended
+      ? "Results amended"
+      : "Results filed"
+    : "Proxy filed";
+  const year = (d: Date) =>
+    new Intl.DateTimeFormat("en-US", { timeZone: NY, year: "numeric" }).format(
+      d,
+    );
+  const date = new Intl.DateTimeFormat("en-US", {
+    timeZone: NY,
+    month: "short",
+    day: "numeric",
+    ...(year(at) === year(now) ? {} : { year: "numeric" }),
+  }).format(at);
+  return { text: `${verb} ${date}`, at };
+}
