@@ -11,6 +11,7 @@ import {
   shareFor,
   type VoteResult,
 } from "../app/lib/ballot";
+import companyNames from "./fixtures/company-names.json";
 
 const NO_OUTCOME_NOTE =
   "The company's report gives the counts but doesn't state the outcome.";
@@ -221,9 +222,18 @@ describe("displayName", () => {
     ["ALPHABET INC.", "GOOGL", "Alphabet"],
     ["SOME CO /DE/", "ZZZ", "Some"],
     ["JPMORGAN CHASE & CO", "JPM", "JPMorgan Chase"],
-    ["EXXON MOBIL CORP", "XOM", "Exxon Mobil"],
+    ["EXXON MOBIL CORP", "ZZZ", "Exxon Mobil"],
   ])("%s becomes %s", (name, ticker, shown) => {
     expect(displayName(name, ticker)).toBe(shown);
+  });
+});
+
+describe("displayName over the S&P 100", () => {
+  test("has all 100 companies", () => {
+    expect(companyNames).toHaveLength(100);
+  });
+  test.each(companyNames)("%s: %s shows as %s", (ticker, edgar, shown) => {
+    expect(displayName(edgar, ticker)).toBe(shown);
   });
 });
 

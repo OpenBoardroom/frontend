@@ -158,6 +158,7 @@ const SUFFIXES = new Set([
   "CORP",
   "CORPORATION",
   "CO",
+  "COMPANY",
   "LTD",
   "PLC",
   "LLC",
@@ -165,20 +166,28 @@ const SUFFIXES = new Set([
   "&",
 ]);
 
+const SMALL_WORDS = new Set(["OF", "AND", "THE"]);
+
 /** EDGAR's upper-case registrant name as the site shows it. */
 export function displayName(companyName: string, ticker: string): string {
   const override = COMPANY_NAMES[ticker];
   if (override) return override;
   const words = companyName
     .toUpperCase()
-    .replace(/\/[A-Z]*\/?/g, " ")
+    .replace(/[\\/][A-Z]*[\\/]?/g, " ")
     .replace(/[.,]/g, " ")
     .split(/\s+/)
     .filter(Boolean);
   while (words.length > 1 && SUFFIXES.has(words[words.length - 1] ?? "")) {
     words.pop();
   }
-  return words.map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(" ");
+  return words
+    .map((w, i) =>
+      i > 0 && SMALL_WORDS.has(w)
+        ? w.toLowerCase()
+        : w.charAt(0) + w.slice(1).toLowerCase(),
+    )
+    .join(" ");
 }
 
 const NY = "America/New_York";
