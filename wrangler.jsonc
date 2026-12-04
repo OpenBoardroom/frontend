@@ -4,6 +4,16 @@
   "compatibility_date": "2026-11-22",
   // postgres.js (the database client) needs Node's socket and crypto APIs.
   "compatibility_flags": ["nodejs_compat"],
+  // Read-only access to production Postgres as web_ro, through the Hyperdrive
+  // config the infrastructure repo creates. PR previews share it. `pnpm dev`
+  // uses the backend's local Compose database instead.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "79b19f87bdd046d48de02f2f55ec85cc",
+      "localConnectionString": "postgres://web_ro:web_ro_local@127.0.0.1:5432/openboardroom?sslmode=disable"
+    }
+  ],
   "main": "./workers/app.ts",
   "workers_dev": true,
   "preview_urls": true,
