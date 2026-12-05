@@ -16,19 +16,19 @@
 ## Global Constraints
 
 - Labels, verbatim: `The facts`, `The arguments`. The CSS uppercases them; the source text stays in sentence case. The preview's `Community` loses its `3 · ` too.
-- Column labels, verbatim: `The proponent argues` (first, left) and `The board argues` (second, right).
+- Column labels, verbatim: `Proponents` (first, left) and `Board` (second, right), on the item page and the About preview alike. `.ob .side-by` gains `text-transform: uppercase`, so they read PROPONENTS and BOARD. A placeholder is the column's body, under its label.
 - Placeholders, verbatim:
   - Approved with an empty body: `The proponent posted no comment.` / `The board posted no comment.`
   - No approved text: `The proponent's statement is still under review.` / `The board's statement is still under review.`
 - Both sides render through the same JSX (one `.map` over the pair), so their markup and weight are identical (handbook, "Content neutrality").
 - "Posted no comment" never appears for a side with no approved row.
-- No backend, view, or CSS change.
+- No backend or view change. The only CSS change is the `text-transform` above.
 - User-facing copy changes, so the PR needs a "Neutrality review" section.
 
 ## Review Focus
 
 1. **A whitespace-only approved body** (`"  "`) is treated as none in the filing, not shown as an empty column. Task 1 tests it.
-2. **Model bodies begin "The proponent argues that…"** (e.g. the Costco seed), so the column label is also a substring of the body. Playwright must match the label with `{ exact: true }`, or strict mode fails on two matches. Task 2 does this.
+2. **"Board" is a substring of other text** (e.g. "Board recommends" in the facts, "the Board evaluate" in the summary). Playwright must match the column labels with `{ exact: true }` inside the arguments region, or strict mode fails on several matches. Task 2 does this.
 3. **Summary approved, both sides still under review:** the summary shows alone, with no columns and no pending note (per spec, columns need at least one approved side). Task 1 tests it.
 4. **A narrow screen (360 px):** the columns stack and nothing overflows horizontally. Task 2 tests it.
 5. **Management items** never show columns or placeholders, even when argument rows exist. The existing tests in Task 1 cover this, adjusted to the new shape.
@@ -78,13 +78,7 @@
 
 - [ ] **Step 4: Run them and see them pass**
   Run: `pnpm vitest run test/ballot.test.ts`
-  Expected: PASS. `pnpm check` fails in `ItemDiscussion.tsx` until Task 2. That's expected, so commit this task with Task 2 if your hook runs `tsc`.
-
-- [ ] **Step 5: Commit**
-  ```bash
-  git add app/lib/ballot.ts test/ballot.test.ts
-  git commit -m "[BR-59] UPDATE: Report each argument side as text, none, or under review"
-  ```
+  Expected: PASS. `pnpm check` fails in `ItemDiscussion.tsx` until Task 2, and the pre-commit hook runs `tsc`, so don't commit yet. Task 2's commit includes this task's files.
 
 ### Task 2: Item page labels and two-column arguments
 
@@ -102,11 +96,12 @@
   - `ItemDiscussion` with shareholder texts summary, proponent `"P"`, and board `"B"`:
     - the output contains `>The arguments</p>` and not `State of discussion`;
     - it contains `class="sides"`;
-    - `indexOf("The proponent argues")` is less than `indexOf("The board argues")`, and `"P"` sits after the first label and `"B"` after the second;
+    - `indexOf('class="side-by">Proponents<')` is less than `indexOf('class="side-by">Board<')`, and `"P"` sits after the first label and `"B"` after the second;
+    - it doesn't contain `argues</p>`;
     - `In brief:` appears before `class="sides"`.
   - Board with `body: null`: contains `The board posted no comment.` and not `still under review`.
   - No board row: contains `The board&#x27;s statement is still under review.` (as escaped by `renderToStaticMarkup`) and not `posted no comment`.
-  - A management item with a summary: does not contain `class="sides"` or `argues`.
+  - A management item with a summary: does not contain `class="sides"` or `class="side-by"`.
   - No texts at all (shareholder): the pending note still renders with its proxy link, and there's no `class="sides"`.
   - `ItemFacts`: build the smallest `ItemPage` the existing tests or fixtures use (see `test/ballot-server.test.ts` for its shape). The output contains `>The facts</p>` and not `from the company`.
 
@@ -117,7 +112,7 @@
 - [ ] **Step 3: Change `ItemFacts`'s label to `The facts`.** Then rewrite `ItemDiscussion`:
   - The label is `The arguments`, and the `<section>` gets `aria-label="The arguments"` in place of `aria-labelledby`, matching the preview.
   - Keep the pending-note branch as it is.
-  - Otherwise render the `In brief` paragraph as today. When `showSides` is true, add `<div className="sides">` mapping over `[["proponent", proponent], ["board", board]]`. Each entry is `<div className="side">` with `<p className="side-by">The {who} argues</p>`, then either the text body or `<p className="muted">{sidePlaceholder(who, state)}</p>`.
+  - Otherwise render the `In brief` paragraph as today. When `showSides` is true, add `<div className="sides">` mapping over `[["proponent", "Proponents", proponent], ["board", "Board", board]]`. Each entry is `<div className="side">` with `<p className="side-by">{label}</p>`, then either the text body or `<p className="muted">{sidePlaceholder(who, state)}</p>`.
   - Collect origin notes from the summary and from each side whose state is `"text"`.
   - Make the same matching change to `aria-label="The facts"` in `ItemFacts`.
 
@@ -127,7 +122,7 @@
 
 - [ ] **Step 5: Update the e2e test**
   - Change `facts` to `getByRole("region", { name: "The facts" })` and `discussion` to `getByRole("region", { name: "The arguments" })`.
-  - At lines 67–68 and 123, use `getByText("The proponent argues", { exact: true })` (and the same for the board).
+  - At lines 67–68, assert `d.getByText("Proponents", { exact: true })` and `d.getByText("Board", { exact: true })` are visible. At line 123, assert `d.getByText("Proponents", { exact: true })` has count 0.
   - In the first test, also assert the label is visible as `getByText("The arguments", { exact: true })`, and that the proponent label's bounding box `x` is less than the board label's at the default viewport.
   - In the director-election test's viewport style, add a test that opens `/company/COST/2026-01-15/4` at 360 × 800: the board label's `y` is greater than the proponent label's, and `noOverflow(page, 360)` holds.
 
@@ -137,26 +132,34 @@
 
 - [ ] **Step 7: Commit**
   ```bash
-  git add app/components/ItemFacts.tsx app/components/ItemDiscussion.tsx test/item-sections.test.ts e2e/ballot-pages.spec.ts
+  git add app/lib/ballot.ts test/ballot.test.ts app/components/ItemFacts.tsx app/components/ItemDiscussion.tsx test/item-sections.test.ts e2e/ballot-pages.spec.ts
   git commit -m "[BR-59] UPDATE: Show the item page's arguments in two columns under the preview's labels"
   ```
 
-### Task 3: About preview drops its numbering
+### Task 3: About preview matches: unnumbered labels, same column labels, uppercase
 
 **Files:**
-- Modify: `app/components/ExampleList.tsx:58,102,253`
+- Modify: `app/components/ExampleList.tsx:58,102,107,253`
+- Modify: `app/content/examples.ts` (the `by` values at lines 143, 149, 234 and the other example's board)
+- Modify: `app/styles.css` (`.ob .side-by`, around line 489)
 - Test: `test/item-sections.test.ts` (add one test)
 
 **Interfaces:**
 - Consumes: none. Produces: none.
 
-- [ ] **Step 1: Write the failing test:** `"the About preview's labels are unnumbered"`. Render `ExampleList`. The output contains `>The facts</p>`, `>The arguments</p>`, and `>Community</span>`, and does not match `/\d · (The facts|The arguments|Community)/`.
+- [ ] **Step 1: Write the failing test:** `"the About preview matches the item page's labels"`. Render `ExampleList`.
+  - The output contains `>The facts</p>`, `>The arguments</p>`, `>Community</span>`, `class="side-by">Proponents<`, and `class="side-by">Board<`.
+  - It does not match `/\d · (The facts|The arguments|Community)/` and does not contain `argues</p>`.
 
 - [ ] **Step 2: Run it and see it fail**
-  Run: `pnpm vitest run test/item-sections.test.ts -t "unnumbered"`
+  Run: `pnpm vitest run test/item-sections.test.ts -t "matches the item page"`
   Expected: FAIL.
 
-- [ ] **Step 3: Remove the `1 · `, `2 · `, and `3 · ` prefixes in `ExampleList.tsx`.**
+- [ ] **Step 3: Make the changes.**
+  - Remove the `1 · `, `2 · `, and `3 · ` prefixes in `ExampleList.tsx`.
+  - Render `{side.by}` without ` argues`.
+  - Set every example's `by` to `"Proponents"` / `"Board"`. Check `test/content.test.ts` still passes, or update any assertion on `by`.
+  - Add `text-transform: uppercase;` to `.ob .side-by`.
 
 - [ ] **Step 4: Run the full suite**
   Run: `pnpm check && pnpm test && pnpm e2e`
