@@ -92,34 +92,59 @@ export function resultLine(r: VoteResult): {
   return { outcome: OUTCOME_LABELS[r.outcome] ?? r.outcome, note: null };
 }
 
+/**
+ * One side's argument: its text, "none" when a reviewer approved an empty
+ * text (the filing has no statement from that side), or "pending" when no
+ * text is approved yet. Only "none" may be shown as "posted no comment".
+ */
+export type Side =
+  | { state: "text"; text: Text }
+  | { state: "none" }
+  | { state: "pending" };
+export type Who = "proponent" | "board";
+
+export function sidePlaceholder(who: Who, state: "none" | "pending"): string {
+  return state === "none"
+    ? `The ${who} posted no comment.`
+    : `The ${who}'s statement is still under review.`;
+}
+
 export function discussionFor(
   type: string,
   texts: ItemText[],
 ): {
   summary: Text | null;
-  proponent: Text | null;
-  board: Text | null;
+  proponent: Side | null;
+  board: Side | null;
+  showSides: boolean;
   pendingNote: string | null;
 } {
-  const pick = (kind: string): Text | null => {
-    const t = texts.find((x) => x.kind === kind);
-    if (!t?.body) return null;
-    return {
-      body: t.body,
-      originNote: ORIGIN_NOTES[t.origin ?? ""] ?? "",
-    };
+  const text = (t: ItemText): Text | null =>
+    t.body?.trim()
+      ? { body: t.body, originNote: ORIGIN_NOTES[t.origin ?? ""] ?? "" }
+      : null;
+  const find = (kind: string) => texts.find((x) => x.kind === kind);
+  const side = (kind: string): Side => {
+    const t = find(kind);
+    if (!t) return { state: "pending" };
+    const body = text(t);
+    return body ? { state: "text", text: body } : { state: "none" };
   };
   const management = type === "management";
-  const summary = pick("summary");
-  const proponent = management ? null : pick("proponent_argument");
-  const board = management ? null : pick("board_argument");
+  const s = find("summary");
+  const summary = s ? text(s) : null;
+  const proponent = management ? null : side("proponent_argument");
+  const board = management ? null : side("board_argument");
+  const showSides = [proponent, board].some(
+    (x) => x !== null && x.state !== "pending",
+  );
   const pendingNote =
-    summary || proponent || board
+    summary || showSides
       ? null
       : management
         ? MANAGEMENT_PENDING
         : SHAREHOLDER_PENDING;
-  return { summary, proponent, board, pendingNote };
+  return { summary, proponent, board, showSides, pendingNote };
 }
 
 export function fieldLabel(field: string): string {

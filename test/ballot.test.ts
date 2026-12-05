@@ -17,6 +17,7 @@ import {
   resultLine,
   sameWording,
   shareFor,
+  sidePlaceholder,
   typeLabel,
   type VoteResult,
 } from "../app/lib/ballot";
@@ -100,7 +101,7 @@ describe("resultLine", () => {
 });
 
 describe("discussionFor", () => {
-  const t = (kind: string, body: string, origin = "model") => ({
+  const t = (kind: string, body: string | null, origin = "model") => ({
     kind,
     body,
     origin,
@@ -114,8 +115,9 @@ describe("discussionFor", () => {
     ]);
     expect(d).toEqual({
       summary: { body: "S", originNote: MODEL },
-      proponent: { body: "P", originNote: MODEL },
-      board: { body: "B", originNote: MODEL },
+      proponent: { state: "text", text: { body: "P", originNote: MODEL } },
+      board: { state: "text", text: { body: "B", originNote: MODEL } },
+      showSides: true,
       pendingNote: null,
     });
   });
@@ -133,6 +135,7 @@ describe("discussionFor", () => {
     expect(d.summary?.body).toBe("S");
     expect(d.proponent).toBeNull();
     expect(d.board).toBeNull();
+    expect(d.showSides).toBe(false);
     expect(d.pendingNote).toBeNull();
   });
   test("management never returns arguments even when present", () => {
@@ -141,6 +144,7 @@ describe("discussionFor", () => {
       t("board_argument", "B"),
     ]);
     expect(d.board).toBeNull();
+    expect(d.showSides).toBe(false);
   });
   test("management with none is pending", () => {
     expect(discussionFor("management", []).pendingNote).toBe(
@@ -153,10 +157,59 @@ describe("discussionFor", () => {
         ?.originNote,
     ).toBe("Written by a reviewer");
   });
-  test("a shareholder item with only a summary is not pending", () => {
+  test("summary alone shows no sides and no pending note", () => {
     const d = discussionFor("shareholder", [t("summary", "S")]);
     expect(d.summary?.body).toBe("S");
+    expect(d.showSides).toBe(false);
     expect(d.pendingNote).toBeNull();
+  });
+  test("a side approved with an empty body is none", () => {
+    const d = discussionFor("shareholder", [
+      t("summary", "S"),
+      t("proponent_argument", "P"),
+      t("board_argument", null),
+    ]);
+    expect(d.board).toEqual({ state: "none" });
+    expect(d.showSides).toBe(true);
+  });
+  test("a whitespace-only body is none", () => {
+    const d = discussionFor("shareholder", [
+      t("proponent_argument", "P"),
+      t("board_argument", "  "),
+    ]);
+    expect(d.board).toEqual({ state: "none" });
+  });
+  test("a side without an approved row is pending", () => {
+    const d = discussionFor("shareholder", [
+      t("summary", "S"),
+      t("proponent_argument", "P"),
+    ]);
+    expect(d.board).toEqual({ state: "pending" });
+    expect(d.showSides).toBe(true);
+  });
+  test("both sides none still shows the sides", () => {
+    const d = discussionFor("shareholder", [
+      t("proponent_argument", null),
+      t("board_argument", null),
+    ]);
+    expect(d.proponent).toEqual({ state: "none" });
+    expect(d.showSides).toBe(true);
+    expect(d.pendingNote).toBeNull();
+  });
+});
+
+describe("sidePlaceholder", () => {
+  test.each([
+    ["proponent", "none", "The proponent posted no comment."],
+    ["board", "none", "The board posted no comment."],
+    [
+      "proponent",
+      "pending",
+      "The proponent's statement is still under review.",
+    ],
+    ["board", "pending", "The board's statement is still under review."],
+  ] as const)("%s, %s", (who, state, text) => {
+    expect(sidePlaceholder(who, state)).toBe(text);
   });
 });
 

@@ -69,10 +69,8 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
   const upcoming = meeting.date >= today;
   const hasNominees = results.some((r) => r.nominee_name !== null);
   return (
-    <section className="panel" aria-labelledby="facts-label">
-      <p className="layer" id="facts-label">
-        The facts · from the company's filings
-      </p>
+    <section className="panel" aria-label="The facts">
+      <p className="layer">The facts</p>
       <table>
         <tbody>
           <Row label="What it asks">

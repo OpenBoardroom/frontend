@@ -7,9 +7,9 @@ import { expect, type Page, test } from "@playwright/test";
 
 const SCREENS = ".superpowers/sdd/2026-12-04-ballot-pages/screens";
 
-const facts = (page: Page) => page.getByRole("region", { name: /^The facts/ });
+const facts = (page: Page) => page.getByRole("region", { name: "The facts" });
 const discussion = (page: Page) =>
-  page.getByRole("region", { name: /^State of discussion/ });
+  page.getByRole("region", { name: "The arguments" });
 
 async function noOverflow(page: Page, width: number) {
   const scrollWidth = await page.evaluate(
@@ -64,8 +64,15 @@ for (const js of [true, false]) {
       ).toHaveAttribute("href", /sec\.gov.*cost-20260115\.htm/);
 
       const d = discussion(page);
-      await expect(d.getByText("The proponent argues")).toBeVisible();
-      await expect(d.getByText("The board argues")).toBeVisible();
+      await expect(d.getByText("The arguments", { exact: true })).toBeVisible();
+      const proponents = d.getByText("Proponents", { exact: true });
+      const board = d.getByText("Board", { exact: true });
+      await expect(proponents).toBeVisible();
+      await expect(board).toBeVisible();
+      // Two columns, the proponents first.
+      const px = (await proponents.boundingBox())?.x ?? 0;
+      const bx = (await board.boundingBox())?.x ?? 0;
+      expect(bx).toBeGreaterThan(px);
       await expect(
         d.getByText("Drafted with AI from the proxy and checked by a person"),
       ).toBeVisible();
@@ -120,9 +127,22 @@ for (const js of [true, false]) {
         d.getByText("Shareholders are asked to ratify"),
       ).toBeVisible();
       await expect(d.getByText("Written by a reviewer")).toBeVisible();
-      await expect(d.getByText("The proponent argues")).toHaveCount(0);
+      await expect(d.getByText("Proponents", { exact: true })).toHaveCount(0);
       await expect(d.getByText("Pending text")).toHaveCount(0);
       await expect(page.getByText("Management proposal")).toBeVisible();
+    });
+
+    test("the argument columns stack on a narrow screen", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto("/company/COST/2026-01-15/4");
+      const d = discussion(page);
+      const py =
+        (await d.getByText("Proponents", { exact: true }).boundingBox())?.y ??
+        0;
+      const by =
+        (await d.getByText("Board", { exact: true }).boundingBox())?.y ?? 0;
+      expect(by).toBeGreaterThan(py);
+      await noOverflow(page, 360);
     });
 
     test("a director election has a row per nominee", async ({ page }) => {
