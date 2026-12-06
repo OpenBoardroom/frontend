@@ -2,14 +2,13 @@ import { data, Link } from "react-router";
 import { ExternalLink } from "~/components/ExternalLink";
 import { Unavailable } from "~/components/Unavailable";
 import {
+  cardResult,
   effectLabel,
   formatDate,
   kindLabel,
   newYorkToday,
   proposerLine,
   recommendationLabel,
-  resultLine,
-  shareFor,
   typeLabel,
 } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
@@ -65,35 +64,6 @@ export function meta({ data, params }: Route.MetaArgs) {
 }
 
 /** The result column of an item's row: the company's own outcome, never one computed here. */
-function resultText(item: CompanyItem, meeting: CompanyMeeting, today: string) {
-  if (item.status === "withdrawn") return "Withdrawn";
-  const { results } = item;
-  if (results.length === 0) {
-    return meeting.date >= today
-      ? `Vote on ${formatDate(meeting.date, "short")}`
-      : "Results not published yet";
-  }
-  if (results.some((r) => r.nominee_name !== null)) {
-    const stated = results.filter((r) => r.outcome !== null);
-    if (stated.length === results.length) {
-      return stated.every((r) => r.outcome === "elected")
-        ? "All elected"
-        : `${stated.filter((r) => r.outcome === "elected").length} of ${results.length} elected`;
-    }
-    return stated.length === 0
-      ? "Counts only; the company states no outcome"
-      : `Outcome stated for ${stated.length} of ${results.length} nominees`;
-  }
-  const [r] = results;
-  if (!r) return "";
-  const { outcome } = resultLine(r);
-  const share = shareFor(r);
-  const pct = share === null ? null : `${share.toFixed(1)}% for`;
-  if (outcome === null) {
-    return ["Outcome not stated", pct].filter(Boolean).join(" · ");
-  }
-  return [outcome, pct].filter(Boolean).join(" · ");
-}
 
 function ItemRow({
   item,
@@ -127,7 +97,9 @@ function ItemRow({
       <p>
         Board recommends: {recommendationLabel(item.boardRecommendation)}
         {" · "}
-        <strong>{resultText(item, meeting, today)}</strong>
+        <strong>
+          {cardResult(item.status, item.results, meeting.date, today).text}
+        </strong>
       </p>
       {item.hasPendingChange ? (
         <p className="fine">A correction to this item is under review.</p>

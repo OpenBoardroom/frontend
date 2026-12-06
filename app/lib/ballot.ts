@@ -326,3 +326,50 @@ export function recommendationLabel(r: string | null): string {
   if (r === null) return "No recommendation";
   return RECOMMENDATIONS[r] ?? r.replaceAll("_", " ");
 }
+
+/**
+ * The result line on an item's collapsed card, and the share for its small
+ * bar when the item had a single for/against vote. The outcome is always the
+ * company's own; the site never computes one.
+ */
+export function cardResult(
+  status: string,
+  results: VoteResult[],
+  meetingDate: string,
+  today: string,
+): { text: string; share: number | null } {
+  const only = (text: string) => ({ text, share: null });
+  if (status === "withdrawn") return only("Withdrawn");
+  if (results.length === 0) {
+    return only(
+      meetingDate >= today
+        ? `Vote on ${formatDate(meetingDate, "short")}`
+        : "Results not published yet",
+    );
+  }
+  if (results.some((r) => r.nominee_name !== null)) {
+    const stated = results.filter((r) => r.outcome !== null);
+    if (stated.length === results.length) {
+      const elected = stated.filter((r) => r.outcome === "elected").length;
+      return only(
+        elected === results.length
+          ? "All elected"
+          : `${elected} of ${results.length} elected`,
+      );
+    }
+    return only(
+      stated.length === 0
+        ? "Counts only; the company states no outcome"
+        : `Outcome stated for ${stated.length} of ${results.length} nominees`,
+    );
+  }
+  const [r] = results;
+  if (!r) return only("");
+  const { outcome } = resultLine(r);
+  const share = shareFor(r);
+  const pct = share === null ? null : `${share.toFixed(1)}% for`;
+  return {
+    text: [outcome ?? "Outcome not stated", pct].filter(Boolean).join(" · "),
+    share,
+  };
+}

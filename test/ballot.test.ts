@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   accessionLinks,
+  cardResult,
   discussionFor,
   displayName,
   effectLabel,
@@ -407,5 +408,88 @@ describe("sameWording", () => {
     expect(
       sameWording("Majority of votes cast", "Majority of shares outstanding"),
     ).toBe(false);
+  });
+});
+
+describe("cardResult", () => {
+  const r = (over: Partial<VoteResult>): VoteResult =>
+    ({
+      nominee_name: null,
+      outcome: null,
+      votes_for: null,
+      votes_against: null,
+      ...over,
+    }) as VoteResult;
+  const PAST = "2026-01-15";
+  const TODAY = "2026-12-05";
+  test("withdrawn", () => {
+    expect(cardResult("withdrawn", [], PAST, TODAY)).toEqual({
+      text: "Withdrawn",
+      share: null,
+    });
+  });
+  test("an upcoming meeting gives its date", () => {
+    expect(cardResult("active", [], "2099-06-01", TODAY)).toEqual({
+      text: "Vote on Jun 1",
+      share: null,
+    });
+  });
+  test("a past meeting without results", () => {
+    expect(cardResult("active", [], PAST, TODAY).text).toBe(
+      "Results not published yet",
+    );
+  });
+  test("all nominees elected", () => {
+    const n = (name: string) => r({ nominee_name: name, outcome: "elected" });
+    expect(cardResult("active", [n("A"), n("B")], PAST, TODAY)).toEqual({
+      text: "All elected",
+      share: null,
+    });
+  });
+  test("some nominees not elected", () => {
+    const rs = [
+      r({ nominee_name: "A", outcome: "elected" }),
+      r({ nominee_name: "B", outcome: "elected" }),
+      r({ nominee_name: "C", outcome: "not_elected" }),
+    ];
+    expect(cardResult("active", rs, PAST, TODAY).text).toBe("2 of 3 elected");
+  });
+  test("no nominee outcomes stated", () => {
+    const rs = [r({ nominee_name: "A" }), r({ nominee_name: "B" })];
+    expect(cardResult("active", rs, PAST, TODAY).text).toBe(
+      "Counts only; the company states no outcome",
+    );
+  });
+  test("some nominee outcomes stated", () => {
+    const rs = [
+      r({ nominee_name: "A", outcome: "elected" }),
+      r({ nominee_name: "B" }),
+    ];
+    expect(cardResult("active", rs, PAST, TODAY).text).toBe(
+      "Outcome stated for 1 of 2 nominees",
+    );
+  });
+  test("one for/against result gives the outcome, share, and bar", () => {
+    const one = r({
+      outcome: "failed",
+      votes_for: 4058782,
+      votes_against: 279690631,
+    });
+    expect(cardResult("active", [one], PAST, TODAY)).toEqual({
+      text: "Failed · 1.4% for",
+      share: 1.4,
+    });
+  });
+  test("a frequency vote gives the frequency and no bar", () => {
+    expect(
+      cardResult("active", [r({ outcome: "one_year" })], PAST, TODAY),
+    ).toEqual({ text: "Every year", share: null });
+  });
+  test("counts without a stated outcome", () => {
+    const one = r({ votes_for: 4058782, votes_against: 279690631 });
+    expect(cardResult("active", [one], PAST, TODAY)).toEqual({
+      text: "Outcome not stated · 1.4% for",
+      share: 1.4,
+    });
   });
 });
