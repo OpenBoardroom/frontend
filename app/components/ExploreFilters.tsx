@@ -87,19 +87,29 @@ export function ExploreFilters({
   const [enhanced, setEnhanced] = useState(false);
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  // -1: nothing highlighted. Enter adds only an option the reader arrowed to.
+  const [active, setActive] = useState(-1);
   const search = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   useEffect(() => setEnhanced(true), []);
 
   const suggestions = enhanced ? suggestQuery(text, companies) : [];
-  const shown = open && suggestions.length > 0;
+  const query = text.trim();
+  // The last option searches proposal titles for the text as typed.
+  const count = suggestions.length + (query ? 1 : 0);
+  const shown = open && count > 0;
   const optionId = (i: number) => `${listId}-opt-${i}`;
 
   function add(s: Suggestion) {
     navigate(exploreHref(addMatch(filters, s)));
     setText("");
     setOpen(false);
-    setActive(0);
+    setActive(-1);
+  }
+
+  function searchTitles() {
+    setOpen(false);
+    form.current?.requestSubmit();
   }
 
   // A removed tag's button leaves the page, so focus moves to the search box.
@@ -109,7 +119,7 @@ export function ExploreFilters({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    const n = suggestions.length;
+    const n = count;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (n === 0) return;
       e.preventDefault();
@@ -117,9 +127,11 @@ export function ExploreFilters({
         setOpen(true);
         return;
       }
-      // Moving past either end wraps around.
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      setActive((a) => (a + step + n) % n);
+      // From nothing, Down goes to the first option and Up to the last;
+      // moving past either end wraps around.
+      setActive((a) =>
+        e.key === "ArrowDown" ? (a + 1) % n : a <= 0 ? n - 1 : a - 1,
+      );
     } else if (e.key === "Escape" && open) {
       // Closes the list but keeps the text (the browser would clear a search box).
       e.preventDefault();
@@ -128,8 +140,9 @@ export function ExploreFilters({
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    // With no suggestion the form submits as it does without JavaScript.
-    const pick = suggestions[open ? active : 0];
+    // Unless the reader highlighted a suggestion, the form submits as it does
+    // without JavaScript, and the server adds a tag only on an exact match.
+    const pick = open && active >= 0 ? suggestions[active] : undefined;
     if (!enhanced || !pick) return;
     e.preventDefault();
     add(pick);
@@ -142,6 +155,7 @@ export function ExploreFilters({
         action="/explore"
         className="explore-form"
         onSubmit={onSubmit}
+        ref={form}
       >
         {/* biome-ignore lint/a11y/noRedundantRoles: `display: contents` drops the list role in Safari. */}
         <ul className="tags" role="list" aria-label="Filters">
@@ -198,12 +212,13 @@ export function ExploreFilters({
               "aria-expanded": shown,
               "aria-controls": listId,
               "aria-autocomplete": "list" as const,
-              "aria-activedescendant": shown ? optionId(active) : undefined,
+              "aria-activedescendant":
+                shown && active >= 0 ? optionId(active) : undefined,
               value: text,
               onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                 setText(e.target.value);
                 setOpen(true);
-                setActive(0);
+                setActive(-1);
               },
               onKeyDown,
               onBlur: () => setOpen(false),
@@ -231,6 +246,19 @@ export function ExploreFilters({
                   {optionText(s)}
                 </div>
               ))}
+              {query ? (
+                // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: APG combobox; the input keeps focus and handles every key.
+                <div
+                  id={optionId(suggestions.length)}
+                  role="option"
+                  aria-selected={active === suggestions.length}
+                  className="opt-search"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={searchTitles}
+                >
+                  Search proposal titles for '<bdi>{query}</bdi>'
+                </div>
+              ) : null}
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { type Kysely, type Selectable, sql } from "kysely";
 import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
+import { likePattern } from "../lib/explore";
 import { type DbResult, dbFromEnv, query } from "./db/client";
 import type {
   DB,
@@ -378,6 +379,55 @@ export function loadItem(
       results,
       corrections,
     );
+  });
+}
+
+export type TitleHit = {
+  ticker: string;
+  companyName: string;
+  meetingDate: string;
+  number: string;
+  title: string;
+};
+
+/** The most title results one search shows. */
+const TITLE_LIMIT = 50;
+
+/**
+ * Published items whose title contains `text` (case-insensitive, wildcards
+ * literal), optionally only for `tickers`. Ordered by meeting date, newest
+ * first, then ticker and item number: nothing about an item ranks it.
+ */
+export function loadTitleSearch(
+  db: Kysely<DB>,
+  text: string,
+  tickers: string[],
+): Promise<DbResult<{ rows: TitleHit[]; more: boolean }>> {
+  return query(db, async (db) => {
+    let q = db
+      .selectFrom("published_ballot_items")
+      .select(["ticker", "company_name", "number", "title", DATE.as("date")])
+      .where(sql<boolean>`title ilike ${likePattern(text)} escape '\\'`);
+    if (tickers.length > 0) {
+      q = q.where(sql<string>`upper(ticker)`, "in", tickers.map(upper));
+    }
+    const rows = await q
+      .orderBy("meeting_date", "desc")
+      .orderBy("ticker")
+      .orderBy(ITEM_ORDER)
+      .orderBy("id")
+      .limit(TITLE_LIMIT + 1)
+      .execute();
+    return {
+      rows: rows.slice(0, TITLE_LIMIT).map((r) => ({
+        ticker: must(r.ticker),
+        companyName: displayName(must(r.company_name), must(r.ticker)),
+        meetingDate: r.date,
+        number: must(r.number),
+        title: must(r.title),
+      })),
+      more: rows.length > TITLE_LIMIT,
+    };
   });
 }
 
