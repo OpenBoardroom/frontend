@@ -13,8 +13,8 @@ import {
 } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
 import {
-  type CompanyItem,
   type CompanyMeeting,
+  type ItemPage,
   loadCompany,
   pageHeaders,
   withDb,
@@ -66,21 +66,22 @@ export function meta({ data, params }: Route.MetaArgs) {
 /** The result column of an item's row: the company's own outcome, never one computed here. */
 
 function ItemRow({
-  item,
+  page,
   meeting,
   ticker,
   today,
 }: {
-  item: CompanyItem;
+  page: ItemPage;
   meeting: CompanyMeeting;
   ticker: string;
   today: string;
 }) {
+  const { item, results } = page;
   const proposer = proposerLine({
-    type: item.type,
-    lead_filer: item.leadFiler,
+    type: item.type ?? "",
+    lead_filer: item.lead_filer,
     representative: item.representative,
-    co_filers: item.coFilers,
+    co_filers: item.co_filers,
   });
   const effect = effectLabel(item.effect);
   return (
@@ -92,16 +93,18 @@ function ItemRow({
         </Link>
       </p>
       <p className="muted">
-        {[typeLabel(item.type), effect, proposer].filter(Boolean).join(" · ")}
+        {[typeLabel(item.type ?? ""), effect, proposer]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       <p>
-        Board recommends: {recommendationLabel(item.boardRecommendation)}
+        Board recommends: {recommendationLabel(item.board_recommendation)}
         {" · "}
         <strong>
-          {cardResult(item.status, item.results, meeting.date, today).text}
+          {cardResult(item.status ?? "", results, meeting.date, today).text}
         </strong>
       </p>
-      {item.hasPendingChange ? (
+      {item.has_pending_change ? (
         <p className="fine">A correction to this item is under review.</p>
       ) : null}
     </li>
@@ -146,8 +149,8 @@ export default function Company({ loaderData }: Route.ComponentProps) {
             <ul>
               {m.items.map((item) => (
                 <ItemRow
-                  key={item.id}
-                  item={item}
+                  key={item.item.id}
+                  page={item}
                   meeting={m}
                   ticker={company.ticker}
                   today={today}
