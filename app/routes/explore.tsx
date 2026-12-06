@@ -2,7 +2,7 @@ import { data, Link, redirect } from "react-router";
 import { ExploreFilters } from "~/components/ExploreFilters";
 import { Unavailable } from "~/components/Unavailable";
 import { kindLabel } from "~/lib/ballot";
-import { addMatch, exploreHref, matchQuery, parseExplore } from "~/lib/explore";
+import { addMatch, exactMatch, exploreHref, parseExplore } from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
 import { loadExplore, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
@@ -34,7 +34,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 
   if (q) {
-    const match = matchQuery(q, result.value.companies);
+    const match = exactMatch(q, result.value.companies);
     if (match) {
       const next = addMatch(filters, match);
       throw redirect(exploreHref(next), { status: 302, headers: NO_STORE });

@@ -64,21 +64,35 @@ function companyTests(text: string): ((c: Company) => boolean)[] {
   ];
 }
 
+/** Search text compared as typed, ignoring case and runs of spaces. */
+function normalize(q: string): string {
+  return q.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 /**
- * The best match for search text: a filing type, then a company by exact
- * ticker, ticker prefix, name prefix, or name substring. Ties go to the
- * shorter ticker, then the earlier one alphabetically.
+ * The tag search text names exactly: a filing type, a ticker, or a company's
+ * whole name, ignoring case and spacing. Anything else is a title search; the
+ * suggestion list is where partial text finds a company. A name two tickers
+ * share goes to the shorter ticker, then the earlier one alphabetically.
  */
-export function matchQuery(q: string, companies: Company[]): QueryMatch | null {
-  const text = q.trim().toLowerCase();
+export function exactMatch(q: string, companies: Company[]): QueryMatch | null {
+  const text = normalize(q);
   if (!text) return null;
   const form = formOf(text);
   if (form) return { kind: "form", form };
-  for (const test of companyTests(text)) {
+  for (const test of [
+    (c: Company) => c.ticker.toLowerCase() === text,
+    (c: Company) => normalize(c.name) === text,
+  ]) {
     const hit = companies.filter(test).sort(byTicker)[0];
     if (hit) return { kind: "company", ticker: hit.ticker };
   }
   return null;
+}
+
+/** A pattern for `ilike ... escape '\'` that finds the text anywhere, literally. */
+export function likePattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
 export type Suggestion =
@@ -86,8 +100,8 @@ export type Suggestion =
   | { kind: "form"; form: Form };
 
 /**
- * Suggestions for search text, best first, in the same order of precedence as
- * `matchQuery`, so the first one is always what submitting would add.
+ * Suggestions for partial search text, best first: a filing type, then
+ * companies by exact ticker, ticker prefix, name prefix, and name substring.
  */
 export function suggestQuery(
   q: string,
