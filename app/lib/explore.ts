@@ -30,7 +30,7 @@ const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
 /** Keyword limits: shorter text matches nearly every title; more bounds the query. */
 const KEYWORD_MIN = 2;
 const KEYWORD_MAX = 200;
-const KEYWORDS_MAX = 5;
+export const KEYWORDS_MAX = 5;
 
 /** Text compared as typed, ignoring case and runs of spaces. */
 function normalize(q: string): string {
