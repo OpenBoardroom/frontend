@@ -51,7 +51,7 @@ function statusOf(text: string): Status | null {
 function tidyKeyword(raw: string): string | null {
   const k = Array.from(
     raw
-      .replace(/\p{Cc}/gu, "")
+      .replace(/(?!\s)\p{Cc}/gu, "")
       .trim()
       .replace(/\s+/g, " "),
   )

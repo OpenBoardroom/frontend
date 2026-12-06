@@ -44,5 +44,7 @@ describe("searchQuery", () => {
   test("drops control characters, so a NUL can't reach the database", () => {
     expect(read("?q=ab%00c")).toBe("abc");
     expect(read("?q=%00%00")).toBe("");
+    // Whitespace control characters stay, to separate words.
+    expect(read("?q=say%09pay")).toBe("say\tpay");
   });
 });

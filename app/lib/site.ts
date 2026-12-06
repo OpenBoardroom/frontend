@@ -14,10 +14,10 @@ export function canonicalUrl(path: string): string {
  * as JSX text.
  */
 export function searchQuery(url: URL): string {
-  // Control characters (a NUL would make Postgres reject the query) are
-  // dropped. Count characters, not UTF-16 units, so an emoji is never cut in half.
+  // Control characters other than whitespace (a NUL would make Postgres
+  // reject the query) are dropped; tabs and newlines still separate words. Count characters, not UTF-16 units, so an emoji is never cut in half.
   return Array.from(
-    (url.searchParams.get("q") ?? "").replace(/\p{Cc}/gu, "").trim(),
+    (url.searchParams.get("q") ?? "").replace(/(?!\s)\p{Cc}/gu, "").trim(),
   )
     .slice(0, MAX_QUERY)
     .join("");
