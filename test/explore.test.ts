@@ -300,3 +300,13 @@ describe("addKeyword and status tags", () => {
     );
   });
 });
+
+describe("keyword cleaning", () => {
+  it("drops control characters", () => {
+    expect(parse("?keyword=ab%00cd").keywords).toEqual(["abcd"]);
+  });
+  it("never leaves a space where the 200-character cut lands", () => {
+    const k = parse(`?keyword=${"x".repeat(199)}%20yy`).keywords[0] ?? "";
+    expect(k).toBe("x".repeat(199));
+  });
+});

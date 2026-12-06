@@ -49,9 +49,16 @@ function statusOf(text: string): Status | null {
 
 /** A keyword as stored: spaces tidied, capped, or null if too short. */
 function tidyKeyword(raw: string): string | null {
-  const k = Array.from(raw.trim().replace(/\s+/g, " "))
+  const k = Array.from(
+    raw
+      .replace(/\p{Cc}/gu, "")
+      .trim()
+      .replace(/\s+/g, " "),
+  )
     .slice(0, KEYWORD_MAX)
-    .join("");
+    .join("")
+    // The cut can land on a space.
+    .trimEnd();
   return Array.from(k).length >= KEYWORD_MIN ? k : null;
 }
 

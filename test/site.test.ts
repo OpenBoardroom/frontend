@@ -41,4 +41,8 @@ describe("searchQuery", () => {
   test("leaves markup as text for the renderer to escape", () => {
     expect(read("?q=%3Cscript%3E")).toBe("<script>");
   });
+  test("drops control characters, so a NUL can't reach the database", () => {
+    expect(read("?q=ab%00c")).toBe("abc");
+    expect(read("?q=%00%00")).toBe("");
+  });
 });
