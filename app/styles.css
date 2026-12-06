@@ -852,7 +852,8 @@ main {
 }
 
 .record .ballot-list li,
-.record .explore-list li {
+.record .explore-list li,
+.record .title-list li {
   padding: 8px 0;
   border-top: 1px solid var(--ob-border);
 }
@@ -985,7 +986,8 @@ main {
   outline-offset: 2px;
 }
 
-.no-match,
+/* The echoed query and titles are untrusted text: break long runs anywhere. */
+.title-results,
 .explore-list a {
   overflow-wrap: anywhere;
 }

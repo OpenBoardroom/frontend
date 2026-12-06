@@ -5,6 +5,7 @@ import {
   loadCorrections,
   loadExplore,
   loadItem,
+  loadTitleSearch,
 } from "../app/server/ballot";
 import { createDb } from "../app/server/db/client";
 
@@ -167,5 +168,33 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     expect(rows.map((r) => r.field)).toEqual(["nominees", "lead_filer"]);
     expect(rows[0]?.cik).toBe("0000320193");
     expect(rows[0]?.ticker).toBe("AAPL");
+  });
+
+  it("finds titles containing the text, newest meeting first", async () => {
+    const r = await value(loadTitleSearch(db, "costs", []));
+    expect(
+      r.rows.map((h) => `${h.ticker} ${h.meetingDate} ${h.number}`),
+    ).toEqual(["AAPL 2026-02-24 5", "COST 2026-01-15 4"]);
+    expect(r.more).toBe(false);
+    const clima = await value(loadTitleSearch(db, "clima", []));
+    expect(clima.rows).toEqual([
+      {
+        ticker: "COST",
+        companyName: "Costco Wholesale",
+        meetingDate: "2026-01-15",
+        number: "4",
+        title: "Report on Financial Risks and Costs of Climate Commitments",
+      },
+    ]);
+  });
+
+  it("narrows title results to the given companies, in any case", async () => {
+    const r = await value(loadTitleSearch(db, "COSTS", ["COST"]));
+    expect(r.rows.map((h) => h.ticker)).toEqual(["COST"]);
+  });
+
+  it("searches wildcards literally", async () => {
+    expect((await value(loadTitleSearch(db, "__", []))).rows).toEqual([]);
+    expect((await value(loadTitleSearch(db, "%", []))).rows).toEqual([]);
   });
 });

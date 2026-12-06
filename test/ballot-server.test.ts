@@ -3,9 +3,11 @@ import {
   PostgresAdapter,
   PostgresIntrospector,
   PostgresQueryCompiler,
+  sql,
 } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ITEM_ORDER,
   loadBallot,
   loadCompany,
   loadCorrections,
@@ -143,5 +145,14 @@ describe("withDb", () => {
       await withDb({ env, ctx: { waitUntil } as never }, async () => 1, make),
     ).toBe(1);
     await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined();
+  });
+});
+
+describe("ITEM_ORDER", () => {
+  it("strips non-digits (\\D), so numbers like 4A never break the cast", () => {
+    const compiled = sql`select ${ITEM_ORDER}`.compile(refused);
+    expect(compiled.sql).toContain(
+      String.raw`regexp_replace(number, '\D', '', 'g')`,
+    );
   });
 });

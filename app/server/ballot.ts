@@ -1,5 +1,6 @@
 import { type Kysely, type Selectable, sql } from "kysely";
 import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
+import { likePattern } from "../lib/explore";
 import { type DbResult, dbFromEnv, query } from "./db/client";
 import type {
   DB,
@@ -119,7 +120,9 @@ export type CorrectionRow = ItemCorrection & {
 
 const DATE = sql<string>`to_char(meeting_date, 'YYYY-MM-DD')`;
 // Item numbers are text ("10" sorts before "2"), so order by their digits first.
-const ITEM_ORDER = sql`nullif(regexp_replace(number, '\D', '', 'g'), '')::int`;
+// The doubled backslash reaches SQL as \D: Kysely uses the cooked string, so a
+// single one would arrive as the letter D and "4A" would fail the cast.
+export const ITEM_ORDER = sql`nullif(regexp_replace(number, '\\D', '', 'g'), '')::int`;
 
 /** A view column the view's definition never leaves null. */
 function must<T>(v: T | null | undefined): T {
@@ -378,6 +381,55 @@ export function loadItem(
       results,
       corrections,
     );
+  });
+}
+
+export type TitleHit = {
+  ticker: string;
+  companyName: string;
+  meetingDate: string;
+  number: string;
+  title: string;
+};
+
+/** The most title results one search shows. */
+const TITLE_LIMIT = 50;
+
+/**
+ * Published items whose title contains `text` (case-insensitive, wildcards
+ * literal), optionally only for `tickers`. Ordered by meeting date, newest
+ * first, then ticker and item number: nothing about an item ranks it.
+ */
+export function loadTitleSearch(
+  db: Kysely<DB>,
+  text: string,
+  tickers: string[],
+): Promise<DbResult<{ rows: TitleHit[]; more: boolean }>> {
+  return query(db, async (db) => {
+    let q = db
+      .selectFrom("published_ballot_items")
+      .select(["ticker", "company_name", "number", "title", DATE.as("date")])
+      .where(sql<boolean>`title ilike ${likePattern(text)} escape '\\'`);
+    if (tickers.length > 0) {
+      q = q.where(sql<string>`upper(ticker)`, "in", tickers.map(upper));
+    }
+    const rows = await q
+      .orderBy("meeting_date", "desc")
+      .orderBy("ticker")
+      .orderBy(ITEM_ORDER)
+      .orderBy("id")
+      .limit(TITLE_LIMIT + 1)
+      .execute();
+    return {
+      rows: rows.slice(0, TITLE_LIMIT).map((r) => ({
+        ticker: must(r.ticker),
+        companyName: displayName(must(r.company_name), must(r.ticker)),
+        meetingDate: r.date,
+        number: must(r.number),
+        title: must(r.title),
+      })),
+      more: rows.length > TITLE_LIMIT,
+    };
   });
 }
 

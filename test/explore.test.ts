@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   addMatch,
+  exactMatch,
   exploreHref,
-  matchQuery,
+  likePattern,
   parseExplore,
   suggestQuery,
 } from "../app/lib/explore";
@@ -71,33 +72,46 @@ describe("parseExplore", () => {
   });
 });
 
-describe("matchQuery", () => {
-  const m = (q: string) => matchQuery(q, COMPANIES);
+describe("exactMatch", () => {
+  const m = (q: string) => exactMatch(q, COMPANIES);
 
-  it("completes a ticker prefix", () => {
-    expect(m("MSF")).toEqual({ kind: "company", ticker: "MSFT" });
-  });
   it("matches an exact ticker in any case, ahead of longer ones", () => {
     expect(m("msft")).toEqual({ kind: "company", ticker: "MSFT" });
     expect(m("ms")).toEqual({ kind: "company", ticker: "MS" });
   });
-  it("matches filing-type aliases before tickers", () => {
+  it("matches a whole company name, ignoring case and spacing", () => {
+    expect(m("  Microsoft  ")).toEqual({ kind: "company", ticker: "MSFT" });
+    expect(m("morgan   STANLEY")).toEqual({ kind: "company", ticker: "MS" });
+  });
+  it("gives a shared name to the shorter ticker, then alphabetical", () => {
+    expect(m("berkshire hathaway")).toEqual({
+      kind: "company",
+      ticker: "BRK-A",
+    });
+  });
+  it("matches filing-type aliases", () => {
     expect(m("8-K")).toEqual({ kind: "form", form: "results" });
     expect(m("proxy")).toEqual({ kind: "form", form: "proxy" });
-    expect(m("def 14a")).toEqual({ kind: "form", form: "proxy" });
+    expect(m("DEF 14A")).toEqual({ kind: "form", form: "proxy" });
     expect(m(" Results ")).toEqual({ kind: "form", form: "results" });
   });
-  it("gives a prefix tie to the shorter ticker, then alphabetical", () => {
-    expect(m("brk")).toEqual({ kind: "company", ticker: "BRK-A" });
+  it("matches nothing partial", () => {
+    for (const q of ["MSF", "App", "energy", "pay", "hathaway", "brk"]) {
+      expect(m(q)).toBeNull();
+    }
   });
-  it("matches a name prefix, then a name substring", () => {
-    expect(m("apple")).toEqual({ kind: "company", ticker: "AAPL" });
-    expect(m("hathaway")).toEqual({ kind: "company", ticker: "BRK-A" });
-    expect(m("stanley")).toEqual({ kind: "company", ticker: "MS" });
-  });
-  it("returns null for nothing, and for blank text", () => {
-    expect(m("zzz")).toBeNull();
+  it("returns null for blank text", () => {
+    expect(m("")).toBeNull();
     expect(m("   ")).toBeNull();
+  });
+});
+
+describe("likePattern", () => {
+  it("wraps the text for a contains match", () => {
+    expect(likePattern("clima")).toBe("%clima%");
+  });
+  it("escapes the backslash and both wildcards", () => {
+    expect(likePattern("50%_a\\b")).toBe("%50\\%\\_a\\\\b%");
   });
 });
 
@@ -138,30 +152,9 @@ describe("suggestQuery", () => {
     expect(s("b", 1)).toHaveLength(1);
   });
 
-  it("always starts with what matchQuery would add", () => {
-    for (const q of [
-      "MSF",
-      "ms",
-      "a",
-      "apple",
-      "BRK",
-      "berk",
-      "hath",
-      "8-K",
-      "DEF 14A",
-      "Proxy",
-      "t",
-      "zzz",
-      "",
-    ]) {
-      const first = s(q)[0] ?? null;
-      const match = matchQuery(q, COMPANIES);
-      if (!match) expect(first).toBeNull();
-      else if (match.kind === "form")
-        expect(first).toEqual({ kind: "form", form: match.form });
-      else
-        expect(first).toMatchObject({ kind: "company", ticker: match.ticker });
-    }
+  it("still suggests from partial text", () => {
+    expect(s("App")[0]).toMatchObject({ kind: "company", ticker: "AAPL" });
+    expect(s("hath")[0]).toMatchObject({ kind: "company", ticker: "BRK-A" });
   });
 });
 
