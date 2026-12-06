@@ -491,6 +491,11 @@ main {
   font-size: 12px;
 }
 
+/* Column labels only: nominee names in results share .side-by. */
+.ob .side > .side-by {
+  text-transform: uppercase;
+}
+
 .ob .dist {
   display: flex;
   gap: 12px;

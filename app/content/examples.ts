@@ -140,13 +140,13 @@ export const EXAMPLES: Example[] = [
       "If Page and Brin voted all their shares against, about 36% of everyone else's votes cast were in favor.",
     arguments: {
       for: {
-        by: "The proponent",
+        by: "Proponents",
         points: [
           "Online platforms expose children to risks from exploitation and grooming to privacy violations; it cites YouTube's $170 million FTC settlement over children's data and new laws in the EU, UK, and US, and says Alphabet's steps rely on parental choice without targets investors can judge.",
         ],
       },
       against: {
-        by: "The board",
+        by: "Board",
         points: [
           "Google builds child-specific protections into its products (YouTube Kids, supervised accounts, SafeSearch), publishes its child-safety policies and enforcement data, and already meets new regulatory reporting rules, so another report would add little useful information.",
         ],
@@ -231,13 +231,13 @@ export const EXAMPLES: Example[] = [
       "One vote per share; the three largest holders together hold about 20% of the vote, and no one controls the outcome.",
     arguments: {
       for: {
-        by: "The proponent",
+        by: "Proponents",
         points: [
           "Apple relies on over 200 suppliers, some reported to be linked to China's forced-labor programs involving Uyghurs, which several governments have called genocide; with US legislation pending to bar goods from the region, a report would reduce regulatory risk.",
         ],
       },
       against: {
-        by: "The board",
+        by: "Board",
         points: [
           "Apple has zero tolerance for forced labor and found none in 1,121 supplier assessments in 2020, or in 23 audits of the nine suppliers the proposal cites; it already reports on these protections every year, so the report would duplicate existing disclosures.",
         ],
@@ -311,13 +311,13 @@ export const EXAMPLES: Example[] = [
       "Page and Brin hold 51.7% of the voting power through Class B shares. If they voted all their shares against, about 77% of everyone else's votes cast were in favor.",
     arguments: {
       for: {
-        by: "The proponent",
+        by: "Proponents",
         points: [
           "Class B shares give Page and Brin over 51% of the voting power while they own less than 12% of the stock, so public shareholders lack an equal voice; investor groups such as the Council of Institutional Investors recommend phasing out dual-class structures within seven years.",
         ],
       },
       against: {
-        by: "The board",
+        by: "Board",
         points: [
           "The multi-class structure has given the company long-term stability, insulating it from short-term pressure while it delivered strong returns; an independent chair, independent committees, and a majority-independent board keep management accountable.",
         ],

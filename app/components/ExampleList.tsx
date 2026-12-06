@@ -55,7 +55,7 @@ function Facts({ e }: { e: Example }) {
   return (
     <div className="row">
       <section className="panel" aria-label="The facts">
-        <p className="layer">1 · The facts</p>
+        <p className="layer">The facts</p>
         <table>
           <tbody>
             {rows.map(([k, v]) => (
@@ -79,7 +79,7 @@ function Facts({ e }: { e: Example }) {
         </table>
         <p className="result">
           <strong>Result: {outcome(e)}</strong> · {e.result.pctFor}% of votes
-          cast in favor
+          for or against were for
         </p>
         <VoteBar pieces={resultPieces(e)} />
         <p className="legend">
@@ -99,12 +99,12 @@ function Arguments({ e }: { e: Example }) {
   return (
     <div className="row">
       <section className="panel alt" aria-label="The arguments">
-        <p className="layer">2 · The arguments</p>
+        <p className="layer">The arguments</p>
         {/* Two equal columns, same markup and weight for each side. */}
         <div className="sides">
           {[e.arguments.for, e.arguments.against].map((side) => (
             <div className="side" key={side.by}>
-              <p className="side-by">{side.by} argues</p>
+              <p className="side-by">{side.by}</p>
               {side.points.map((point) => (
                 <p key={point}>{point}</p>
               ))}
@@ -250,7 +250,7 @@ function Community({ e }: { e: Example }) {
     <div className="row">
       <details className="sub dashed" open>
         <summary>
-          <span className="layer">3 · Community</span>
+          <span className="layer">Community</span>
           <Chevron />
         </summary>
         <div className="inner">

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { ExampleList } from "../app/components/ExampleList";
 import { ItemDiscussion } from "../app/components/ItemDiscussion";
 import { ItemFacts } from "../app/components/ItemFacts";
 import type { ItemText } from "../app/lib/ballot";
@@ -110,5 +111,24 @@ describe("ItemFacts", () => {
     expect(out).toContain(">The facts</p>");
     expect(out).toContain('aria-label="The facts"');
     expect(out).not.toContain("from the company");
+  });
+});
+
+describe("ExampleList", () => {
+  it("matches the item page's labels", () => {
+    const out = html(createElement(ExampleList));
+    expect(out).toContain(">The facts</p>");
+    expect(out).toContain(">The arguments</p>");
+    expect(out).toContain(">Community</span>");
+    expect(out).toContain('class="side-by">Proponents<');
+    expect(out).toContain('class="side-by">Board<');
+    expect(out).not.toMatch(/\d · (The facts|The arguments|Community)/);
+    expect(out).not.toContain("argues</p>");
+  });
+
+  it("words the result share as the live pages do", () => {
+    const out = html(createElement(ExampleList));
+    expect(out).toContain("14.2% of votes for or against were for");
+    expect(out).not.toContain("of votes cast in favor");
   });
 });
