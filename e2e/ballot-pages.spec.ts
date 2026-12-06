@@ -11,6 +11,9 @@ const facts = (page: Page) => page.getByRole("region", { name: "The facts" });
 const discussion = (page: Page) =>
   page.getByRole("region", { name: "The arguments" });
 
+const card = (page: Page, title: string) =>
+  page.locator("details.item", { hasText: title });
+
 async function noOverflow(page: Page, width: number) {
   const scrollWidth = await page.evaluate(
     () => document.documentElement.scrollWidth,
@@ -180,9 +183,7 @@ for (const js of [true, false]) {
       await expect(facts(page).getByText("Result")).toHaveCount(0);
       await page.goto("/company/FIXT");
       await expect(
-        page
-          .getByRole("listitem")
-          .filter({ hasText: "Ratification of Auditor" }),
+        card(page, "Ratification of Auditor").locator("summary"),
       ).toContainText("Vote on Jun 1");
     });
 
@@ -198,9 +199,7 @@ for (const js of [true, false]) {
       await expect(page.getByText("Withdrawn").first()).toBeVisible();
       await page.goto("/company/BRK-B");
       await expect(
-        page
-          .getByRole("listitem")
-          .filter({ hasText: "Report on Political Contributions" }),
+        card(page, "Report on Political Contributions").locator("summary"),
       ).toContainText("Withdrawn");
     });
 
@@ -234,13 +233,46 @@ for (const js of [true, false]) {
         page.getByRole("link", { name: /^Results filing/ }),
       ).toHaveAttribute("href", /aapl-20260224a\.htm/);
       await expect(
-        page.getByRole("listitem").filter({
-          hasText: "Report on Risks and Costs Related to Operations",
-        }),
+        card(page, "Report on Risks and Costs Related to Operations").locator(
+          "summary",
+        ),
       ).toContainText("Failed · 1.1% for");
+      // The item's own page is linked from inside its card, not its header.
       await expect(
-        page.getByRole("link", { name: /Election of Directors/ }),
+        card(page, "Election of Directors").locator("a", {
+          hasText: "Open this item’s page",
+        }),
       ).toHaveAttribute("href", "/company/AAPL/2026-02-24/1");
+    });
+
+    test("company page cards start closed and open to both sections", async ({
+      page,
+    }) => {
+      await page.goto("/company/COST");
+      const cards = page.locator("details.item");
+      await expect(cards).toHaveCount(4);
+      for (const c of await cards.all()) {
+        await expect(c).not.toHaveAttribute("open");
+      }
+      const title =
+        "Report on Financial Risks and Costs of Climate Commitments";
+      const four = card(page, title);
+      await expect(four.locator("summary")).toContainText(
+        "Costco Wholesale · January 15, 2026 · Proposal 4",
+      );
+      await expect(
+        page.getByRole("region", { name: `The facts, ${title}` }),
+      ).toBeHidden();
+      await four.locator("summary").click();
+      await expect(four).toHaveAttribute("open");
+      await expect(
+        page.getByRole("region", { name: `The facts, ${title}` }),
+      ).toBeVisible();
+      const args = page.getByRole("region", {
+        name: `The arguments, ${title}`,
+      });
+      await expect(args.getByText("Proponents", { exact: true })).toBeVisible();
+      await expect(args.getByText("Board", { exact: true })).toBeVisible();
     });
 
     test("a ticker with a hyphen renders, and the ticker's case is forgiven", async ({

@@ -1,15 +1,8 @@
 import { data, Link } from "react-router";
 import { CorrectionEntry } from "~/components/CorrectionEntry";
-import { ItemDiscussion } from "~/components/ItemDiscussion";
-import { ItemFacts } from "~/components/ItemFacts";
+import { ItemCard } from "~/components/ItemCard";
 import { Unavailable } from "~/components/Unavailable";
-import {
-  effectLabel,
-  formatDate,
-  kindLabel,
-  newYorkToday,
-  typeLabel,
-} from "~/lib/ballot";
+import { formatDate, kindLabel, newYorkToday } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
 import { loadItem, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
@@ -63,17 +56,12 @@ export default function Item({ loaderData }: Route.ComponentProps) {
   const { page, today } = loaderData;
   if (!page) return <Unavailable heading="Ballot item" />;
   const { item, meeting, corrections } = page;
-  const effect = effectLabel(item.effect);
   return (
     <main className="page">
       <div className="ob record">
         <p className="muted">
           <Link to={`/company/${page.ticker}`}>{page.companyName}</Link>
           {` · ${kindLabel(meeting.kind)}, ${formatDate(meeting.date, "long")} · Item ${item.number} of ${page.itemCount}`}
-        </p>
-        <h1>{item.title}</h1>
-        <p>
-          {[typeLabel(item.type ?? ""), effect].filter(Boolean).join(" · ")}
         </p>
         {item.status === "withdrawn" ? (
           <p>
@@ -83,13 +71,7 @@ export default function Item({ loaderData }: Route.ComponentProps) {
         {item.has_pending_change ? (
           <p>A correction to this item is under review.</p>
         ) : null}
-        <ItemFacts page={page} today={today} />
-        <ItemDiscussion
-          type={item.type ?? ""}
-          texts={page.texts}
-          proxyUrl={item.source_url ?? meeting.proxyUrl}
-          corrections={corrections}
-        />
+        <ItemCard page={page} today={today} open />
         {corrections.length > 0 ? (
           <section aria-labelledby="own-corrections">
             <h2 id="own-corrections">Corrections to this item</h2>

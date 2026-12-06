@@ -245,7 +245,8 @@ main {
   margin: 0;
 }
 
-.ob details.item {
+.ob details.item,
+.ob .item.open {
   border: 1px solid var(--ob-border);
   border-radius: 8px;
   margin-bottom: 10px;
@@ -261,7 +262,8 @@ main {
   display: none;
 }
 
-.ob details.item > summary {
+.ob details.item > summary,
+.ob .item.open > .head {
   padding: 12px 14px;
   display: flex;
   gap: 14px;
@@ -571,7 +573,8 @@ main {
 
 /* Narrow screens: notes drop under their layer; columns stack. */
 @media (max-width: 640px) {
-  .ob details.item > summary {
+  .ob details.item > summary,
+  .ob .item.open > .head {
     flex-wrap: wrap;
   }
 
@@ -786,6 +789,11 @@ main {
 .record h1 {
   font-size: 1.6rem;
   line-height: 1.2;
+}
+/* The open card's title is the page's h1, at the card's title size. */
+.record .item.open h1 {
+  font-size: 1.3rem;
+  margin: 0;
 }
 
 .record table {

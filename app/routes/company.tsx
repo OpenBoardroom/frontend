@@ -1,24 +1,10 @@
-import { data, Link } from "react-router";
+import { data } from "react-router";
 import { ExternalLink } from "~/components/ExternalLink";
+import { ItemCard } from "~/components/ItemCard";
 import { Unavailable } from "~/components/Unavailable";
-import {
-  cardResult,
-  effectLabel,
-  formatDate,
-  kindLabel,
-  newYorkToday,
-  proposerLine,
-  recommendationLabel,
-  typeLabel,
-} from "~/lib/ballot";
+import { formatDate, kindLabel, newYorkToday } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
-import {
-  type CompanyMeeting,
-  type ItemPage,
-  loadCompany,
-  pageHeaders,
-  withDb,
-} from "~/server/ballot";
+import { loadCompany, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
 import type { Route } from "./+types/company";
 
@@ -65,52 +51,6 @@ export function meta({ data, params }: Route.MetaArgs) {
 
 /** The result column of an item's row: the company's own outcome, never one computed here. */
 
-function ItemRow({
-  page,
-  meeting,
-  ticker,
-  today,
-}: {
-  page: ItemPage;
-  meeting: CompanyMeeting;
-  ticker: string;
-  today: string;
-}) {
-  const { item, results } = page;
-  const proposer = proposerLine({
-    type: item.type ?? "",
-    lead_filer: item.lead_filer,
-    representative: item.representative,
-    co_filers: item.co_filers,
-  });
-  const effect = effectLabel(item.effect);
-  return (
-    <li className="item-row">
-      <p>
-        {item.number}.{" "}
-        <Link to={`/company/${ticker}/${meeting.date}/${item.number}`}>
-          {item.title}
-        </Link>
-      </p>
-      <p className="muted">
-        {[typeLabel(item.type ?? ""), effect, proposer]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      <p>
-        Board recommends: {recommendationLabel(item.board_recommendation)}
-        {" · "}
-        <strong>
-          {cardResult(item.status ?? "", results, meeting.date, today).text}
-        </strong>
-      </p>
-      {item.has_pending_change ? (
-        <p className="fine">A correction to this item is under review.</p>
-      ) : null}
-    </li>
-  );
-}
-
 export default function Company({ loaderData }: Route.ComponentProps) {
   const { company, today } = loaderData;
   if (!company) return <Unavailable heading="Company" />;
@@ -146,17 +86,9 @@ export default function Company({ loaderData }: Route.ComponentProps) {
                 </>
               ) : null}
             </p>
-            <ul>
-              {m.items.map((item) => (
-                <ItemRow
-                  key={item.item.id}
-                  page={item}
-                  meeting={m}
-                  ticker={company.ticker}
-                  today={today}
-                />
-              ))}
-            </ul>
+            {m.items.map((item) => (
+              <ItemCard key={item.item.id} page={item} today={today} />
+            ))}
           </section>
         ))}
       </div>

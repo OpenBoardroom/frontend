@@ -50,7 +50,16 @@ function Quote({ text }: { text: string }) {
 }
 
 /** Layer 1: what the filings say about the item, each fact quoted and linked to its source. */
-export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
+export function ItemFacts({
+  page,
+  today,
+  context,
+}: {
+  page: ItemPage;
+  today: string;
+  /** Added to the region's name where several items share a page. */
+  context?: string;
+}) {
   const { item, meeting, results, corrections } = page;
   const proxy = item.source_url ?? meeting.proxyUrl;
   const proxyLink = proxy ? (
@@ -69,7 +78,10 @@ export function ItemFacts({ page, today }: { page: ItemPage; today: string }) {
   const upcoming = meeting.date >= today;
   const hasNominees = results.some((r) => r.nominee_name !== null);
   return (
-    <section className="panel" aria-label="The facts">
+    <section
+      className="panel"
+      aria-label={context ? `The facts, ${context}` : "The facts"}
+    >
       <p className="layer">The facts</p>
       <table>
         <tbody>

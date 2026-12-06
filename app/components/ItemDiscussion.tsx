@@ -24,11 +24,14 @@ export function ItemDiscussion({
   texts,
   proxyUrl,
   corrections,
+  context,
 }: {
   type: string;
   texts: ItemText[];
   proxyUrl: string | null;
   corrections: ItemCorrection[];
+  /** Added to the region's name where several items share a page. */
+  context?: string;
 }) {
   const { summary, proponent, board, showSides, pendingNote } = discussionFor(
     type,
@@ -45,7 +48,10 @@ export function ItemDiscussion({
     ].flatMap((t) => (t?.originNote ? [t.originNote] : [])),
   );
   return (
-    <section className="panel alt" aria-label="The arguments">
+    <section
+      className="panel alt"
+      aria-label={context ? `The arguments, ${context}` : "The arguments"}
+    >
       <p className="layer">The arguments</p>
       {pendingNote ? (
         <p>

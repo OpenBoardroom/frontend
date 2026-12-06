@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { ExampleList } from "../app/components/ExampleList";
+import { ItemCard } from "../app/components/ItemCard";
 import { ItemDiscussion } from "../app/components/ItemDiscussion";
 import { ItemFacts } from "../app/components/ItemFacts";
 import type { ItemText } from "../app/lib/ballot";
@@ -10,6 +11,39 @@ import type { ItemPage } from "../app/server/ballot";
 
 const html = (el: React.ReactElement) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, el));
+
+// Only the fields the item components read; the rest of ItemFields is
+// irrelevant here.
+const fixturePage = (over: Record<string, unknown> = {}): ItemPage =>
+  ({
+    ticker: "FIXT",
+    cik: "1",
+    companyName: "Fixture Co",
+    meeting: { id: "1", date: "2099-06-01", kind: "annual", proxyUrl: null },
+    item: {
+      number: "2",
+      title: "Ratification of Auditor",
+      type: "management",
+      effect: null,
+      request: "Ratify the auditor.",
+      source_quote: null,
+      source_url: null,
+      lead_filer: null,
+      representative: null,
+      co_filers: null,
+      board_recommendation: "for",
+      recommendation_quote: null,
+      vote_standard_text: null,
+      vote_standard_quote: null,
+      nominees: null,
+      status: "active",
+    },
+    itemCount: 2,
+    texts: [],
+    results: [],
+    corrections: [],
+    ...over,
+  }) as unknown as ItemPage;
 
 const t = (kind: string, body: string | null): ItemText => ({
   kind,
@@ -81,32 +115,7 @@ describe("ItemDiscussion", () => {
 
 describe("ItemFacts", () => {
   it("labels the section The facts", () => {
-    // Only the fields ItemFacts reads; the rest of ItemFields is irrelevant here.
-    const page = {
-      ticker: "FIXT",
-      cik: "1",
-      companyName: "Fixture Co",
-      meeting: { date: "2099-06-01", kind: "annual", proxyUrl: null },
-      item: {
-        type: "management",
-        request: "Ratify the auditor.",
-        source_quote: null,
-        source_url: null,
-        lead_filer: null,
-        representative: null,
-        co_filers: null,
-        board_recommendation: "for",
-        recommendation_quote: null,
-        vote_standard_text: null,
-        vote_standard_quote: null,
-        nominees: null,
-        status: "active",
-      },
-      itemCount: 1,
-      texts: [],
-      results: [],
-      corrections: [],
-    } as unknown as ItemPage;
+    const page = fixturePage();
     const out = html(createElement(ItemFacts, { page, today: "2026-12-05" }));
     expect(out).toContain(">The facts</p>");
     expect(out).toContain('aria-label="The facts"');
@@ -130,5 +139,82 @@ describe("ExampleList", () => {
     const out = html(createElement(ExampleList));
     expect(out).toContain("14.2% of votes for or against were for");
     expect(out).not.toContain("of votes cast in favor");
+  });
+});
+
+describe("ItemCard", () => {
+  const TODAY = "2026-12-05";
+  const summaryOf = (out: string) =>
+    out.slice(out.indexOf("<summary"), out.indexOf("</summary>"));
+
+  it("is a closed card whose header has the meta line, title, ask, and result", () => {
+    const out = html(
+      createElement(ItemCard, { page: fixturePage(), today: TODAY }),
+    );
+    expect(out.startsWith('<details class="item">')).toBe(true);
+    const head = summaryOf(out);
+    expect(head).toContain("Fixture Co · June 1, 2099 · Proposal 2");
+    expect(head).toContain("<h3>Ratification of Auditor</h3>");
+    expect(head).toContain("Ratify the auditor.");
+    expect(head).toContain("Vote on Jun 1");
+    // axe: no interactive content inside <summary>.
+    expect(head).not.toContain("<a ");
+  });
+
+  it("opens to the facts and arguments, named for the item, and links its page", () => {
+    const out = html(
+      createElement(ItemCard, { page: fixturePage(), today: TODAY }),
+    );
+    const body = out.slice(out.indexOf("</summary>"));
+    expect(body).toContain('aria-label="The facts, Ratification of Auditor"');
+    expect(body).toContain(
+      'aria-label="The arguments, Ratification of Auditor"',
+    );
+    expect(body).toContain('href="/company/FIXT/2099-06-01/2"');
+    expect(body).toContain("Open this item’s page");
+  });
+
+  it("draws the small bar for a single for/against result", () => {
+    const page = fixturePage({
+      meeting: { id: "1", date: "2026-01-15", kind: "annual", proxyUrl: null },
+      results: [
+        {
+          id: "9",
+          nominee_name: null,
+          outcome: "failed",
+          votes_for: 4058782,
+          votes_against: 279690631,
+          abstentions: null,
+          votes_withheld: null,
+          broker_non_votes: null,
+          votes_one_year: null,
+          votes_two_years: null,
+          votes_three_years: null,
+          outcome_quote: null,
+          source_url: null,
+        },
+      ],
+    });
+    const head = summaryOf(
+      html(createElement(ItemCard, { page, today: TODAY })),
+    );
+    expect(head).toContain("Failed · 1.4% for");
+    expect(head).toContain('class="mini"');
+    expect(head).toMatch(/class="[^"]*bar/);
+  });
+
+  it("renders open on the item page, with an h1 and plain region names", () => {
+    const out = html(
+      createElement(ItemCard, {
+        page: fixturePage(),
+        today: TODAY,
+        open: true,
+      }),
+    );
+    expect(out).not.toContain("<details");
+    expect(out).toContain("<h1>Ratification of Auditor</h1>");
+    expect(out).toContain('aria-label="The facts"');
+    expect(out).toContain('aria-label="The arguments"');
+    expect(out).not.toContain("Open this item’s page");
   });
 });
