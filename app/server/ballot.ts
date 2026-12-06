@@ -36,9 +36,15 @@ export async function withDb<T>(
   }
 }
 
+/** Where a proposal stands: withdrawn, vote ahead, vote held but unreported, or reported. */
+export type Status = "withdrawn" | "active" | "pending" | "closed";
+
 export type ExploreFilters = {
   companies: string[];
   forms: ("proxy" | "results")[];
+  statuses: Status[];
+  /** Title text; an item's title must contain every one. */
+  keywords: string[];
   sort: "latest" | "az";
 };
 
@@ -384,7 +390,7 @@ export function loadItem(
   });
 }
 
-export type TitleHit = {
+export type ItemHit = {
   ticker: string;
   companyName: string;
   meetingDate: string;
@@ -392,43 +398,80 @@ export type TitleHit = {
   title: string;
 };
 
-/** The most title results one search shows. */
-const TITLE_LIMIT = 50;
+/** The most proposals one list shows. */
+const ITEM_LIMIT = 50;
+
+// A published result exists for the item: the vote is reported.
+const HAS_RESULT = sql<boolean>`exists (select 1 from published_vote_results r where r.ballot_item_id = published_ballot_items.id)`;
 
 /**
- * Published items whose title contains `text` (case-insensitive, wildcards
- * literal), optionally only for `tickers`. Ordered by meeting date, newest
- * first, then ticker and item number: nothing about an item ranks it.
+ * Each status as SQL, by the same rules as `itemStatus`; the integration test
+ * holds the two together for every seeded item.
  */
-export function loadTitleSearch(
+function statusSql(st: Status, today: string) {
+  const live = sql`status <> 'withdrawn'`;
+  switch (st) {
+    case "withdrawn":
+      return sql<boolean>`status = 'withdrawn'`;
+    case "active":
+      return sql<boolean>`(${live} and meeting_date >= ${today}::date)`;
+    case "pending":
+      return sql<boolean>`(${live} and meeting_date < ${today}::date and not ${HAS_RESULT})`;
+    case "closed":
+      return sql<boolean>`(${live} and ${HAS_RESULT})`;
+  }
+}
+
+/**
+ * Published proposals bounded by every filter: any of the companies, any of
+ * the statuses, every keyword in the title (case-insensitive, wildcards
+ * literal), and, for the Results filing type alone, a published result.
+ * Ordered by meeting date, newest first, then ticker and item number: nothing
+ * about an item ranks it. `today` is New York's date (YYYY-MM-DD).
+ */
+export function loadItems(
   db: Kysely<DB>,
-  text: string,
-  tickers: string[],
-): Promise<DbResult<{ rows: TitleHit[]; more: boolean }>> {
+  f: ExploreFilters,
+  today: string,
+): Promise<DbResult<{ rows: ItemHit[]; more: boolean }>> {
   return query(db, async (db) => {
     let q = db
       .selectFrom("published_ballot_items")
-      .select(["ticker", "company_name", "number", "title", DATE.as("date")])
-      .where(sql<boolean>`title ilike ${likePattern(text)} escape '\\'`);
-    if (tickers.length > 0) {
-      q = q.where(sql<string>`upper(ticker)`, "in", tickers.map(upper));
+      .select(["ticker", "company_name", "number", "title", DATE.as("date")]);
+    for (const k of f.keywords) {
+      q = q.where(sql<boolean>`title ilike ${likePattern(k)} escape '\\'`);
+    }
+    if (f.companies.length > 0) {
+      q = q.where(sql<string>`upper(ticker)`, "in", f.companies.map(upper));
+    }
+    // Every item comes from a proxy, so only Results alone narrows.
+    if (f.forms.includes("results") && !f.forms.includes("proxy")) {
+      q = q.where(HAS_RESULT);
+    }
+    if (f.statuses.length > 0) {
+      q = q.where(
+        sql<boolean>`(${sql.join(
+          f.statuses.map((st) => statusSql(st, today)),
+          sql` or `,
+        )})`,
+      );
     }
     const rows = await q
       .orderBy("meeting_date", "desc")
       .orderBy("ticker")
       .orderBy(ITEM_ORDER)
       .orderBy("id")
-      .limit(TITLE_LIMIT + 1)
+      .limit(ITEM_LIMIT + 1)
       .execute();
     return {
-      rows: rows.slice(0, TITLE_LIMIT).map((r) => ({
+      rows: rows.slice(0, ITEM_LIMIT).map((r) => ({
         ticker: must(r.ticker),
         companyName: displayName(must(r.company_name), must(r.ticker)),
         meetingDate: r.date,
         number: must(r.number),
         title: must(r.title),
       })),
-      more: rows.length > TITLE_LIMIT,
+      more: rows.length > ITEM_LIMIT,
     };
   });
 }

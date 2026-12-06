@@ -1,4 +1,5 @@
 import type { Selectable } from "kysely";
+import type { Status } from "~/server/ballot";
 import { COMPANY_NAMES } from "../content/company-names";
 import { CORRECTION_FIELDS } from "../content/correction-fields";
 import type { PublishedVoteResults } from "../server/db/schema";
@@ -325,6 +326,22 @@ const RECOMMENDATIONS: Record<string, string> = {
 export function recommendationLabel(r: string | null): string {
   if (r === null) return "No recommendation";
   return RECOMMENDATIONS[r] ?? r.replaceAll("_", " ");
+}
+
+/**
+ * Where an item stands, by the same rules as its card's result line: withdrawn
+ * first, then reported (a published result), then whether its meeting is
+ * still ahead (today counts as ahead) or has passed unreported.
+ */
+export function itemStatus(
+  status: string,
+  hasResult: boolean,
+  meetingDate: string,
+  today: string,
+): Status {
+  if (status === "withdrawn") return "withdrawn";
+  if (hasResult) return "closed";
+  return meetingDate >= today ? "active" : "pending";
 }
 
 /**

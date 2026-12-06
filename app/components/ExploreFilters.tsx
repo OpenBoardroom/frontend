@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useNavigation } from "react-router";
+import { SEARCH_LABEL } from "~/content/pages";
 import {
   addMatch,
   exploreHref,
   parseExplore,
+  STATUS_NAME,
   type Suggestion,
   suggestQuery,
 } from "~/lib/explore";
@@ -18,7 +20,7 @@ function Tag({
   enhanced,
   onRemove,
 }: {
-  kind: "company" | "form";
+  kind: "company" | "form" | "status" | "keyword";
   label: string;
   removeHref: string;
   enhanced: boolean;
@@ -26,7 +28,14 @@ function Tag({
 }) {
   return (
     <li className={`tag tag-${kind}`}>
-      <span>{label}</span>
+      {/* A keyword is the reader's own text: quoted, and isolated in <bdi>. */}
+      {kind === "keyword" ? (
+        <span>
+          “<bdi>{label}</bdi>”
+        </span>
+      ) : (
+        <span>{label}</span>
+      )}
       {enhanced ? (
         <button
           type="button"
@@ -47,16 +56,32 @@ function Tag({
 const FORM_NAME = { proxy: "Proxy", results: "Results" } as const;
 
 function optionText(s: Suggestion) {
-  return s.kind === "company" ? (
-    <>
-      <b>{s.ticker}</b> {s.name}
-    </>
-  ) : (
-    <>
-      <b>{FORM_NAME[s.form]}</b> <span className="opt-kind">filing type</span>
-    </>
-  );
+  switch (s.kind) {
+    case "company":
+      return (
+        <>
+          <b>{s.ticker}</b> {s.name}
+        </>
+      );
+    case "form":
+      return (
+        <>
+          <b>{FORM_NAME[s.form]}</b>{" "}
+          <span className="opt-kind">filing type</span>
+        </>
+      );
+    case "status":
+      return (
+        <>
+          <b>{STATUS_NAME[s.status]}</b>{" "}
+          <span className="opt-kind">status</span>
+        </>
+      );
+  }
 }
+
+const suggestionKey = (s: Suggestion) =>
+  s.kind === "company" ? s.ticker : s.kind === "form" ? s.form : s.status;
 
 /**
  * The filter tags, the search box, and the sort links. All of it works
@@ -71,9 +96,12 @@ function optionText(s: Suggestion) {
 export function ExploreFilters({
   filters: loaded,
   companies,
+  listing,
 }: {
   filters: Filters;
   companies: { ticker: string; name: string }[];
+  /** Proposals have a fixed order, so the sort links show only for companies. */
+  listing: "companies" | "proposals";
 }) {
   const navigate = useNavigate();
   // While a filter change loads, show (and build on) where it is heading, so
@@ -187,6 +215,32 @@ export function ExploreFilters({
               onRemove={removeTag}
             />
           ))}
+          {filters.statuses.map((st) => (
+            <Tag
+              key={`s-${st}`}
+              kind="status"
+              label={STATUS_NAME[st]}
+              removeHref={exploreHref({
+                ...filters,
+                statuses: filters.statuses.filter((x) => x !== st),
+              })}
+              enhanced={enhanced}
+              onRemove={removeTag}
+            />
+          ))}
+          {filters.keywords.map((k) => (
+            <Tag
+              key={`k-${k}`}
+              kind="keyword"
+              label={k}
+              removeHref={exploreHref({
+                ...filters,
+                keywords: filters.keywords.filter((x) => x !== k),
+              })}
+              enhanced={enhanced}
+              onRemove={removeTag}
+            />
+          ))}
         </ul>
         {filters.companies.map((c) => (
           <input key={`c-${c}`} type="hidden" name="company" value={c} />
@@ -194,11 +248,17 @@ export function ExploreFilters({
         {filters.forms.map((f) => (
           <input key={`f-${f}`} type="hidden" name="form" value={f} />
         ))}
+        {filters.statuses.map((st) => (
+          <input key={`s-${st}`} type="hidden" name="status" value={st} />
+        ))}
+        {filters.keywords.map((k) => (
+          <input key={`k-${k}`} type="hidden" name="keyword" value={k} />
+        ))}
         {filters.sort === "az" && (
           <input type="hidden" name="sort" value="az" />
         )}
         <label className="visually-hidden" htmlFor="explore-search">
-          Search companies or filing types
+          {SEARCH_LABEL}
         </label>
         <div className="combobox">
           <input
@@ -206,7 +266,7 @@ export function ExploreFilters({
             ref={search}
             name="q"
             type="search"
-            placeholder="Search companies or filing types…"
+            placeholder={`${SEARCH_LABEL}…`}
             maxLength={200}
             autoComplete="off"
             {...(enhanced && {
@@ -237,7 +297,7 @@ export function ExploreFilters({
               {suggestions.map((s, i) => (
                 // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: APG combobox; the input keeps focus and handles every key.
                 <div
-                  key={s.kind === "company" ? s.ticker : s.form}
+                  key={suggestionKey(s)}
                   id={optionId(i)}
                   role="option"
                   aria-selected={i === active}
@@ -266,22 +326,24 @@ export function ExploreFilters({
         </div>
         <button type="submit">Add filter</button>
       </form>
-      <p>
-        Sorted by:{" "}
-        {filters.sort === "latest" ? (
-          <b aria-current="true">Latest filing</b>
-        ) : (
-          <Link to={exploreHref({ ...filters, sort: "latest" })}>
-            Latest filing
-          </Link>
-        )}{" "}
-        ·{" "}
-        {filters.sort === "az" ? (
-          <b aria-current="true">A–Z</b>
-        ) : (
-          <Link to={exploreHref({ ...filters, sort: "az" })}>A–Z</Link>
-        )}
-      </p>
+      {listing === "companies" ? (
+        <p>
+          Sorted by:{" "}
+          {filters.sort === "latest" ? (
+            <b aria-current="true">Latest filing</b>
+          ) : (
+            <Link to={exploreHref({ ...filters, sort: "latest" })}>
+              Latest filing
+            </Link>
+          )}{" "}
+          ·{" "}
+          {filters.sort === "az" ? (
+            <b aria-current="true">A–Z</b>
+          ) : (
+            <Link to={exploreHref({ ...filters, sort: "az" })}>A–Z</Link>
+          )}
+        </p>
+      ) : null}
     </>
   );
 }

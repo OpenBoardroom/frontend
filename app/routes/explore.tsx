@@ -1,14 +1,20 @@
 import { data, Link, redirect } from "react-router";
 import { ExploreFilters } from "~/components/ExploreFilters";
 import { Unavailable } from "~/components/Unavailable";
-import { formatDate, kindLabel } from "~/lib/ballot";
-import { addMatch, exactMatch, exploreHref, parseExplore } from "~/lib/explore";
+import { formatDate, kindLabel, newYorkToday } from "~/lib/ballot";
+import {
+  addKeyword,
+  addMatch,
+  exactMatch,
+  exploreHref,
+  parseExplore,
+} from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
 import {
+  type ItemHit,
   loadExplore,
-  loadTitleSearch,
+  loadItems,
   pageHeaders,
-  type TitleHit,
   withDb,
 } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
@@ -42,39 +48,36 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 
   if (q) {
+    // An exact company, filing type, or status adds that tag; other text a
+    // keyword tag. Either way the typed text leaves the address.
     const match = exactMatch(q, result.value.companies);
-    if (match) {
-      const next = addMatch(filters, match);
+    const next = match ? addMatch(filters, match) : addKeyword(filters, q);
+    if (next !== filters || Array.from(q.trim()).length >= MIN_SEARCH) {
       throw redirect(exploreHref(next), { status: 302, headers: NO_STORE });
     }
   }
+  // Only too-short text is left: say so, uncached, and show the page as is.
+  const tooShort = Boolean(q);
+  const headers = tooShort ? NO_STORE : pageHeaders(true);
 
-  const rows =
-    filters.companies.length === 0
-      ? result.value.rows
-      : result.value.rows.filter((r) =>
-          filters.companies.includes(r.ticker.toUpperCase()),
-        );
   const base = {
     unavailable: false as const,
     filters,
     companies: result.value.companies,
-    rows,
+    tooShort,
   };
-  if (!q)
-    return data({ ...base, search: null }, { headers: pageHeaders(true) });
-
-  // Anything but an exact match searches proposal titles, within the
-  // company tags (filing types don't apply to items).
-  const text = q.trim();
-  if (text.length < MIN_SEARCH) {
-    return data(
-      { ...base, search: { text, tooShort: true, rows: [], more: false } },
-      { headers: NO_STORE },
-    );
+  if (filters.keywords.length === 0 && filters.statuses.length === 0) {
+    const rows =
+      filters.companies.length === 0
+        ? result.value.rows
+        : result.value.rows.filter((r) =>
+            filters.companies.includes(r.ticker.toUpperCase()),
+          );
+    return data({ ...base, rows, items: null }, { headers });
   }
+
   const found = await withDb(context.get(cloudflareContext), (db) =>
-    loadTitleSearch(db, text, filters.companies),
+    loadItems(db, filters, newYorkToday()),
   );
   if (!found.ok) {
     return data(
@@ -82,10 +85,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       { status: 503, headers: NO_STORE },
     );
   }
-  return data(
-    { ...base, search: { text, tooShort: false, ...found.value } },
-    { headers: NO_STORE },
-  );
+  return data({ ...base, rows: [], items: found.value }, { headers });
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
@@ -98,7 +98,7 @@ export function meta(_: Route.MetaArgs) {
     {
       name: "description",
       content:
-        "S&P 100 companies, ordered by their latest proxy or results filing. Filter by company or filing type.",
+        "S&P 100 companies, ordered by their latest proxy or results filing. Filter by company, proposal title, status, or filing type.",
     },
     { property: "og:url", content: canonicalUrl("/explore") },
   ];
@@ -108,30 +108,21 @@ export const links: Route.LinksFunction = () => [
   { rel: "canonical", href: canonicalUrl("/explore") },
 ];
 
-/** The query is untrusted: it is rendered as JSX text only, isolated in <bdi>. */
-function TitleResults({
-  search,
+/** Proposals bounded by every tag, in the fixed date, ticker, number order. */
+function ProposalResults({
+  items,
 }: {
-  search: { text: string; tooShort: boolean; rows: TitleHit[]; more: boolean };
+  items: { rows: ItemHit[]; more: boolean };
 }) {
-  const quoted = (
-    <>
-      '<bdi>{search.text}</bdi>'
-    </>
-  );
   return (
-    <section aria-labelledby="title-results" className="title-results">
-      <h2 id="title-results">Proposal titles containing {quoted}</h2>
-      {search.tooShort ? (
-        <p role="status">
-          Type at least 2 characters to search proposal titles.
-        </p>
-      ) : search.rows.length === 0 ? (
-        <p role="status">No proposal titles contain {quoted}</p>
+    <section aria-labelledby="proposal-results" className="title-results">
+      <h2 id="proposal-results">Proposals</h2>
+      {items.rows.length === 0 ? (
+        <p role="status">No proposals match these filters.</p>
       ) : (
         <>
           <ul className="title-list">
-            {search.rows.map((h) => (
+            {items.rows.map((h) => (
               <li key={`${h.ticker}-${h.meetingDate}-${h.number}`}>
                 <p className="muted">
                   {h.companyName} · {formatDate(h.meetingDate, "long")} ·
@@ -143,7 +134,7 @@ function TitleResults({
               </li>
             ))}
           </ul>
-          {search.more ? (
+          {items.more ? (
             <p role="status">
               Showing the first 50. Add a company to narrow the list.
             </p>
@@ -156,23 +147,34 @@ function TitleResults({
 
 export default function Explore({ loaderData }: Route.ComponentProps) {
   if (loaderData.unavailable) return <Unavailable heading="Explore" />;
-  const { filters, companies, rows, search } = loaderData;
+  const { filters, companies, rows, items, tooShort } = loaderData;
   return (
     <main className="page">
       <div className="ob record">
         <h1>Explore</h1>
-        <ExploreFilters filters={filters} companies={companies} />
-        {search ? <TitleResults search={search} /> : null}
-        <ul className="explore-list">
-          {rows.map((r) => (
-            <li key={r.ticker}>
-              {r.label && `${r.label.text} · `}
-              <Link to={`/company/${r.ticker}`}>{r.name}</Link> ({r.ticker}) ·{" "}
-              {r.meetingDate.slice(0, 4)} {kindLabel(r.kind).toLowerCase()} ·{" "}
-              {r.itemCount} {r.itemCount === 1 ? "item" : "items"}
-            </li>
-          ))}
-        </ul>
+        <ExploreFilters
+          filters={filters}
+          companies={companies}
+          listing={items ? "proposals" : "companies"}
+        />
+        {tooShort ? (
+          <p role="status">
+            Type at least 2 characters to search proposal titles.
+          </p>
+        ) : null}
+        {items ? <ProposalResults items={items} /> : null}
+        {items ? null : (
+          <ul className="explore-list">
+            {rows.map((r) => (
+              <li key={r.ticker}>
+                {r.label && `${r.label.text} · `}
+                <Link to={`/company/${r.ticker}`}>{r.name}</Link> ({r.ticker}) ·{" "}
+                {r.meetingDate.slice(0, 4)} {kindLabel(r.kind).toLowerCase()} ·{" "}
+                {r.itemCount} {r.itemCount === 1 ? "item" : "items"}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </main>
   );

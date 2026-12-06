@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addKeyword,
   addMatch,
   exactMatch,
   exploreHref,
@@ -24,7 +25,13 @@ const COMPANIES = [
 
 describe("parseExplore", () => {
   it("defaults to everything, by latest filing", () => {
-    expect(parse("")).toEqual({ companies: [], forms: [], sort: "latest" });
+    expect(parse("")).toEqual({
+      companies: [],
+      forms: [],
+      statuses: [],
+      keywords: [],
+      sort: "latest",
+    });
   });
 
   it("upper-cases and deduplicates companies, in order", () => {
@@ -44,7 +51,13 @@ describe("parseExplore", () => {
   it("drops values it doesn't know", () => {
     expect(
       parse("?company=NOPE%20%3Cb%3E&company=&form=bogus&sort=weird"),
-    ).toEqual({ companies: [], forms: [], sort: "latest" });
+    ).toEqual({
+      companies: [],
+      forms: [],
+      statuses: [],
+      keywords: [],
+      sort: "latest",
+    });
     expect(parse(`?company=${"A".repeat(50)}`).companies).toEqual([]);
   });
 
@@ -56,6 +69,8 @@ describe("parseExplore", () => {
   it("round-trips with exploreHref", () => {
     const f = {
       companies: ["MSFT", "BRK-B"],
+      statuses: [] as ("withdrawn" | "active" | "pending" | "closed")[],
+      keywords: [] as string[],
       forms: ["results", "proxy"] as ("proxy" | "results")[],
       sort: "az" as const,
     };
@@ -66,9 +81,15 @@ describe("parseExplore", () => {
   });
 
   it("writes the bare address for no filters", () => {
-    expect(exploreHref({ companies: [], forms: [], sort: "latest" })).toBe(
-      "/explore",
-    );
+    expect(
+      exploreHref({
+        companies: [],
+        forms: [],
+        statuses: [],
+        keywords: [],
+        sort: "latest",
+      }),
+    ).toBe("/explore");
   });
 });
 
@@ -132,12 +153,12 @@ describe("suggestQuery", () => {
   });
 
   it("orders exact ticker, ticker prefix, name prefix, name substring", () => {
-    expect(
-      s("ms").map((x) => (x.kind === "company" ? x.ticker : x.form)),
-    ).toEqual(["MS", "MSFT"]);
-    expect(
-      s("a", 3).map((x) => (x.kind === "company" ? x.ticker : x.form)),
-    ).toEqual(["AAPL", "T", "GOOG"]);
+    const tickers = (q: string, limit?: number) =>
+      s(q, limit).flatMap((x) => (x.kind === "company" ? [x.ticker] : []));
+    expect(tickers("ms")).toEqual(["MS", "MSFT"]);
+    // "a" also suggests the Active status first; companies follow in order.
+    expect(s("a")[0]).toEqual({ kind: "status", status: "active" });
+    expect(tickers("a", 4)).toEqual(["AAPL", "T", "GOOG"]);
   });
 
   it("lists each company once, even when several tests match it", () => {
@@ -159,11 +180,19 @@ describe("suggestQuery", () => {
 });
 
 describe("addMatch", () => {
-  const base: ExploreFilters = { companies: ["AAPL"], forms: [], sort: "az" };
+  const base: ExploreFilters = {
+    companies: ["AAPL"],
+    forms: [],
+    statuses: [],
+    keywords: [],
+    sort: "az",
+  };
   it("adds a company or filing type once and keeps the rest", () => {
     expect(addMatch(base, { kind: "company", ticker: "MSFT" })).toEqual({
       companies: ["AAPL", "MSFT"],
       forms: [],
+      statuses: [],
+      keywords: [],
       sort: "az",
     });
     expect(
@@ -172,5 +201,102 @@ describe("addMatch", () => {
     expect(addMatch(base, { kind: "form", form: "proxy" }).forms).toEqual([
       "proxy",
     ]);
+  });
+});
+
+const NONE: ExploreFilters = {
+  companies: [],
+  forms: [],
+  statuses: [],
+  keywords: [],
+  sort: "latest",
+};
+
+describe("statuses and keywords in the address", () => {
+  it("keeps known statuses once, in any case", () => {
+    expect(
+      parse("?status=pending&status=bogus&status=PENDING").statuses,
+    ).toEqual(["pending"]);
+  });
+  it("tidies keywords, drops short ones and repeats", () => {
+    expect(
+      parse("?keyword=%20Climate%20%20risk&keyword=climate%20RISK&keyword=a")
+        .keywords,
+    ).toEqual(["Climate risk"]);
+  });
+  it("keeps at most five keywords, each at most 200 characters", () => {
+    const seven = ["aa", "bb", "cc", "dd", "ee", "ff", "gg"]
+      .map((k) => `keyword=${k}`)
+      .join("&");
+    expect(parse(`?${seven}`).keywords).toEqual(["aa", "bb", "cc", "dd", "ee"]);
+    expect(parse(`?keyword=${"x".repeat(300)}`).keywords[0]).toHaveLength(200);
+  });
+  it("writes every kind in order and round-trips", () => {
+    const f: ExploreFilters = {
+      companies: ["MSFT"],
+      forms: ["results"],
+      statuses: ["closed"],
+      keywords: ["climate"],
+      sort: "az",
+    };
+    expect(exploreHref(f)).toBe(
+      "/explore?company=MSFT&form=results&status=closed&keyword=climate&sort=az",
+    );
+    expect(parse(exploreHref(f).replace("/explore", ""))).toEqual(f);
+  });
+});
+
+describe("exact statuses and filing types", () => {
+  const withActive = [...COMPANIES, { ticker: "ACTV", name: "Active" }];
+  const m = (q: string) => exactMatch(q, withActive);
+  it("matches status words, ahead of a company with the same name", () => {
+    expect(m("Pending")).toEqual({ kind: "status", status: "pending" });
+    expect(m(" closed ")).toEqual({ kind: "status", status: "closed" });
+    expect(m("active")).toEqual({ kind: "status", status: "active" });
+  });
+  it("matches the wider filing-type aliases", () => {
+    expect(m("def14a")).toEqual({ kind: "form", form: "proxy" });
+    expect(m("proxy statement")).toEqual({ kind: "form", form: "proxy" });
+    expect(m("vote results")).toEqual({ kind: "form", form: "results" });
+    expect(m("8-K/A")).toEqual({ kind: "form", form: "results" });
+  });
+});
+
+describe("suggestions for filing types and statuses", () => {
+  const s = (q: string) => suggestQuery(q, COMPANIES);
+  it("suggests filing types from a prefix of any alias", () => {
+    expect(s("pro")[0]).toEqual({ kind: "form", form: "proxy" });
+    expect(s("8-k/")[0]).toEqual({ kind: "form", form: "results" });
+    expect(s("vote r")[0]).toEqual({ kind: "form", form: "results" });
+  });
+  it("suggests statuses after filing types and before companies", () => {
+    const p = s("p");
+    expect(p[0]).toEqual({ kind: "form", form: "proxy" });
+    expect(p[1]).toEqual({ kind: "status", status: "pending" });
+    expect(p.slice(2).every((x) => x.kind === "company")).toBe(true);
+    expect(s("pe")[0]).toEqual({ kind: "status", status: "pending" });
+  });
+  it("suggests each filing type once", () => {
+    expect(s("r").filter((x) => x.kind === "form")).toHaveLength(1);
+  });
+});
+
+describe("addKeyword and status tags", () => {
+  it("adds a tidy keyword once, and refuses short ones", () => {
+    expect(addKeyword(NONE, "a")).toBe(NONE);
+    const one = addKeyword(NONE, "  Climate ");
+    expect(one.keywords).toEqual(["Climate"]);
+    expect(addKeyword(one, "climate")).toBe(one);
+  });
+  it("stops at five keywords", () => {
+    let f = NONE;
+    for (const k of ["aa", "bb", "cc", "dd", "ee", "ff"]) f = addKeyword(f, k);
+    expect(f.keywords).toEqual(["aa", "bb", "cc", "dd", "ee"]);
+  });
+  it("adds a status tag once", () => {
+    const f = addMatch(NONE, { kind: "status", status: "pending" });
+    expect(addMatch(f, { kind: "status", status: "pending" }).statuses).toEqual(
+      ["pending"],
+    );
   });
 });

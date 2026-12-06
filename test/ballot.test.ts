@@ -11,6 +11,7 @@ import {
   formatCount,
   formatDate,
   formatDay,
+  itemStatus,
   kindLabel,
   newYorkToday,
   proposerLine,
@@ -491,5 +492,24 @@ describe("cardResult", () => {
       text: "Outcome not stated · 1.4% for",
       share: 1.4,
     });
+  });
+});
+
+describe("itemStatus", () => {
+  const T = "2026-12-06";
+  const PAST = "2026-01-15";
+  test("withdrawn wins over everything", () => {
+    expect(itemStatus("withdrawn", true, PAST, T)).toBe("withdrawn");
+    expect(itemStatus("withdrawn", false, "2099-06-01", T)).toBe("withdrawn");
+  });
+  test("a meeting today or later is active", () => {
+    expect(itemStatus("active", false, T, T)).toBe("active");
+    expect(itemStatus("active", false, "2099-06-01", T)).toBe("active");
+  });
+  test("a past meeting without a result is pending", () => {
+    expect(itemStatus("active", false, PAST, T)).toBe("pending");
+  });
+  test("a published result closes it", () => {
+    expect(itemStatus("active", true, PAST, T)).toBe("closed");
   });
 });
