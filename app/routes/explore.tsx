@@ -7,6 +7,7 @@ import {
   addMatch,
   exactMatch,
   exploreHref,
+  KEYWORDS_MAX,
   parseExplore,
 } from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
@@ -47,24 +48,40 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     companies: asked.companies.filter((c) => known.has(c)),
   };
 
+  let keywordsFull = false;
   if (q) {
     // An exact company, filing type, or status adds that tag; other text a
     // keyword tag. Either way the typed text leaves the address.
     const match = exactMatch(q, result.value.companies);
     const next = match ? addMatch(filters, match) : addKeyword(filters, q);
-    if (next !== filters || Array.from(q.trim()).length >= MIN_SEARCH) {
+    const typed = q.trim().toLowerCase().replace(/\s+/g, " ");
+    const repeat = filters.keywords.some((k) => k.toLowerCase() === typed);
+    // A new keyword past the limit stays on the page with a message; a
+    // repeat is already visible as a tag, so it just drops.
+    keywordsFull =
+      !match &&
+      next === filters &&
+      !repeat &&
+      Array.from(q.trim()).length >= MIN_SEARCH &&
+      filters.keywords.length >= KEYWORDS_MAX;
+    if (
+      !keywordsFull &&
+      (next !== filters || Array.from(q.trim()).length >= MIN_SEARCH)
+    ) {
       throw redirect(exploreHref(next), { status: 302, headers: NO_STORE });
     }
   }
-  // Only too-short text is left: say so, uncached, and show the page as is.
-  const tooShort = Boolean(q);
-  const headers = tooShort ? NO_STORE : pageHeaders(true);
+  // Left here: too-short text, or a keyword past the limit. Both say so,
+  // uncached, and show the page as is.
+  const tooShort = Boolean(q) && !keywordsFull;
+  const headers = q ? NO_STORE : pageHeaders(true);
 
   const base = {
     unavailable: false as const,
     filters,
     companies: result.value.companies,
     tooShort,
+    keywordsFull,
   };
   if (filters.keywords.length === 0 && filters.statuses.length === 0) {
     const rows =
@@ -147,7 +164,8 @@ function ProposalResults({
 
 export default function Explore({ loaderData }: Route.ComponentProps) {
   if (loaderData.unavailable) return <Unavailable heading="Explore" />;
-  const { filters, companies, rows, items, tooShort } = loaderData;
+  const { filters, companies, rows, items, tooShort, keywordsFull } =
+    loaderData;
   return (
     <main className="page">
       <div className="ob record">
@@ -157,6 +175,11 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
           companies={companies}
           listing={items ? "proposals" : "companies"}
         />
+        {keywordsFull ? (
+          <p role="status">
+            You can use up to 5 keywords. Remove one to add another.
+          </p>
+        ) : null}
         {tooShort ? (
           <p role="status">
             Type at least 2 characters to search proposal titles.

@@ -312,6 +312,22 @@ for (const js of [true, false]) {
       await expect(titles(page)).toHaveCount(4);
     });
 
+    test("a sixth keyword says the limit", async ({ page }) => {
+      await page.goto(
+        "/explore?keyword=aa&keyword=bb&keyword=cc&keyword=dd&keyword=ee",
+      );
+      await submit(page, "ff", js);
+      await expect(
+        page.getByText(
+          "You can use up to 5 keywords. Remove one to add another.",
+        ),
+      ).toBeVisible();
+      await expect(page.locator(".tag-keyword")).toHaveCount(5);
+      await expect(page.locator(".tag-keyword", { hasText: "ff" })).toHaveCount(
+        0,
+      );
+    });
+
     test("keyword and status tags show and remove themselves", async ({
       page,
     }) => {

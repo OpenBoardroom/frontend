@@ -414,7 +414,8 @@ function statusSql(st: Status, today: string) {
     case "withdrawn":
       return sql<boolean>`status = 'withdrawn'`;
     case "active":
-      return sql<boolean>`(${live} and meeting_date >= ${today}::date)`;
+      // A published result closes an item even on its meeting day.
+      return sql<boolean>`(${live} and meeting_date >= ${today}::date and not ${HAS_RESULT})`;
     case "pending":
       return sql<boolean>`(${live} and meeting_date < ${today}::date and not ${HAS_RESULT})`;
     case "closed":

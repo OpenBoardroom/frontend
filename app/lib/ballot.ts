@@ -356,13 +356,16 @@ export function cardResult(
   today: string,
 ): { text: string; share: number | null } {
   const only = (text: string) => ({ text, share: null });
-  if (status === "withdrawn") return only("Withdrawn");
-  if (results.length === 0) {
-    return only(
-      meetingDate >= today
-        ? `Vote on ${formatDate(meetingDate, "short")}`
-        : "Results not published yet",
-    );
+  // The same rule as the status filters, so a card never contradicts them.
+  switch (itemStatus(status, results.length > 0, meetingDate, today)) {
+    case "withdrawn":
+      return only("Withdrawn");
+    case "active":
+      return only(`Vote on ${formatDate(meetingDate, "short")}`);
+    case "pending":
+      return only("Results not published yet");
+    case "closed":
+      break;
   }
   if (results.some((r) => r.nominee_name !== null)) {
     const stated = results.filter((r) => r.outcome !== null);

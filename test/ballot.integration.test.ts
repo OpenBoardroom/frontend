@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { itemStatus } from "../app/lib/ballot";
-import type { ExploreFilters, ItemHit } from "../app/server/ballot";
+import type { ExploreFilters, ItemHit, Status } from "../app/server/ballot";
 import {
   loadBallot,
   loadCompany,
@@ -267,6 +267,19 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
       "AAPL 5",
       "COST 4",
     ]);
+  });
+
+  it("a meeting today is active, and pending the day after", async () => {
+    const at = async (statuses: Status[], today: string) =>
+      ids(
+        await value(
+          loadItems(db, { ...none, statuses, companies: ["COST"] }, today),
+        ),
+      );
+    const first = ["COST 1", "COST 2", "COST 3"];
+    expect(await at(["active"], "2026-01-15")).toEqual(first);
+    expect(await at(["pending"], "2026-01-15")).toEqual([]);
+    expect(await at(["pending"], "2026-01-16")).toEqual(first);
   });
 
   it("agrees with itemStatus for every seeded item and status", async () => {
