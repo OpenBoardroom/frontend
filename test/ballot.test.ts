@@ -513,3 +513,41 @@ describe("itemStatus", () => {
     expect(itemStatus("active", true, PAST, T)).toBe("closed");
   });
 });
+
+describe("cardResult follows itemStatus", () => {
+  const T = "2026-12-06";
+  const PAST = "2026-01-15";
+  const failed = {
+    nominee_name: null,
+    outcome: "failed",
+    votes_for: 1,
+    votes_against: 9,
+  } as VoteResult;
+  const lineFits = (status: string, text: string) => {
+    switch (status) {
+      case "withdrawn":
+        return text === "Withdrawn";
+      case "active":
+        return text.startsWith("Vote on ");
+      case "pending":
+        return text === "Results not published yet";
+      default:
+        return (
+          text !== "Withdrawn" &&
+          !text.startsWith("Vote on ") &&
+          text !== "Results not published yet"
+        );
+    }
+  };
+  test.each([
+    ["withdrawn", [failed], PAST],
+    ["withdrawn", [], "2099-06-01"],
+    ["active", [], T],
+    ["active", [], PAST],
+    ["active", [failed], PAST],
+  ] as const)("%s with %j results on %s", (status, results, date) => {
+    const st = itemStatus(status, results.length > 0, date, T);
+    const { text } = cardResult(status, [...results], date, T);
+    expect(lineFits(st, text), `${st}: ${text}`).toBe(true);
+  });
+});
