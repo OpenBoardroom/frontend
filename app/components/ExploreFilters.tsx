@@ -4,6 +4,7 @@ import {
   addMatch,
   exploreHref,
   parseExplore,
+  STATUS_NAME,
   type Suggestion,
   suggestQuery,
 } from "~/lib/explore";
@@ -47,16 +48,32 @@ function Tag({
 const FORM_NAME = { proxy: "Proxy", results: "Results" } as const;
 
 function optionText(s: Suggestion) {
-  return s.kind === "company" ? (
-    <>
-      <b>{s.ticker}</b> {s.name}
-    </>
-  ) : (
-    <>
-      <b>{FORM_NAME[s.form]}</b> <span className="opt-kind">filing type</span>
-    </>
-  );
+  switch (s.kind) {
+    case "company":
+      return (
+        <>
+          <b>{s.ticker}</b> {s.name}
+        </>
+      );
+    case "form":
+      return (
+        <>
+          <b>{FORM_NAME[s.form]}</b>{" "}
+          <span className="opt-kind">filing type</span>
+        </>
+      );
+    case "status":
+      return (
+        <>
+          <b>{STATUS_NAME[s.status]}</b>{" "}
+          <span className="opt-kind">status</span>
+        </>
+      );
+  }
 }
+
+const suggestionKey = (s: Suggestion) =>
+  s.kind === "company" ? s.ticker : s.kind === "form" ? s.form : s.status;
 
 /**
  * The filter tags, the search box, and the sort links. All of it works
@@ -237,7 +254,7 @@ export function ExploreFilters({
               {suggestions.map((s, i) => (
                 // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: APG combobox; the input keeps focus and handles every key.
                 <div
-                  key={s.kind === "company" ? s.ticker : s.form}
+                  key={suggestionKey(s)}
                   id={optionId(i)}
                   role="option"
                   aria-selected={i === active}

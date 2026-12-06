@@ -115,7 +115,13 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
 
   it("orders Explore by the latest filing, with labels", async () => {
     const r = await value(
-      loadExplore(db, { companies: [], forms: [], sort: "latest" }),
+      loadExplore(db, {
+        companies: [],
+        forms: [],
+        statuses: [],
+        keywords: [],
+        sort: "latest",
+      }),
     );
     expect(r.rows.map((x) => x.ticker)).toEqual([
       "FIXT",
@@ -143,7 +149,13 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
 
   it("leaves out companies without results when only results are chosen", async () => {
     const r = await value(
-      loadExplore(db, { companies: [], forms: ["results"], sort: "latest" }),
+      loadExplore(db, {
+        companies: [],
+        forms: ["results"],
+        statuses: [],
+        keywords: [],
+        sort: "latest",
+      }),
     );
     expect(r.rows.map((x) => x.ticker)).not.toContain("FIXT");
     expect(r.rows).toHaveLength(3);
@@ -152,11 +164,23 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
 
   it("filters by company and sorts A to Z", async () => {
     const one = await value(
-      loadExplore(db, { companies: ["aapl"], forms: [], sort: "latest" }),
+      loadExplore(db, {
+        companies: ["aapl"],
+        forms: [],
+        statuses: [],
+        keywords: [],
+        sort: "latest",
+      }),
     );
     expect(one.rows.map((x) => x.ticker)).toEqual(["AAPL"]);
     const az = await value(
-      loadExplore(db, { companies: [], forms: [], sort: "az" }),
+      loadExplore(db, {
+        companies: [],
+        forms: [],
+        statuses: [],
+        keywords: [],
+        sort: "az",
+      }),
     );
     expect(az.rows.map((x) => x.name)).toEqual(
       [...az.rows.map((x) => x.name)].sort(),

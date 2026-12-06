@@ -36,9 +36,15 @@ export async function withDb<T>(
   }
 }
 
+/** Where a proposal stands: withdrawn, vote ahead, vote held but unreported, or reported. */
+export type Status = "withdrawn" | "active" | "pending" | "closed";
+
 export type ExploreFilters = {
   companies: string[];
   forms: ("proxy" | "results")[];
+  statuses: Status[];
+  /** Title text; an item's title must contain every one. */
+  keywords: string[];
   sort: "latest" | "az";
 };
 

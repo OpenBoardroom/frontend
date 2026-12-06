@@ -1,19 +1,71 @@
-import type { ExploreFilters } from "~/server/ballot";
+import type { ExploreFilters, Status } from "~/server/ballot";
+
+export type { Status };
 
 type Form = ExploreFilters["forms"][number];
 
-const FORM_ALIASES: Record<string, Form> = {
-  proxy: "proxy",
-  "def 14a": "proxy",
-  results: "results",
-  "8-k": "results",
+/** Every way of naming a filing type, in suggestion order within each type. */
+const FORM_ALIASES: [string, Form][] = [
+  ["proxy", "proxy"],
+  ["proxy statement", "proxy"],
+  ["def 14a", "proxy"],
+  ["def14a", "proxy"],
+  ["results", "results"],
+  ["vote results", "results"],
+  ["8-k", "results"],
+  ["8-k/a", "results"],
+];
+
+export const STATUS_NAME: Record<Status, string> = {
+  withdrawn: "Withdrawn",
+  active: "Active",
+  pending: "Pending",
+  closed: "Closed",
 };
+const STATUSES = Object.keys(STATUS_NAME) as Status[];
 
 /** Tickers as EDGAR writes them: letters and digits, with dots or hyphens. */
 const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
 
+/** Keyword limits: shorter text matches nearly every title; more bounds the query. */
+const KEYWORD_MIN = 2;
+const KEYWORD_MAX = 200;
+const KEYWORDS_MAX = 5;
+
+/** Text compared as typed, ignoring case and runs of spaces. */
+function normalize(q: string): string {
+  return q.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 function formOf(text: string): Form | null {
-  return FORM_ALIASES[text.trim().toLowerCase().replace(/\s+/g, " ")] ?? null;
+  const t = normalize(text);
+  return FORM_ALIASES.find(([alias]) => alias === t)?.[1] ?? null;
+}
+
+function statusOf(text: string): Status | null {
+  const t = normalize(text);
+  return STATUSES.find((s) => s === t) ?? null;
+}
+
+/** A keyword as stored: spaces tidied, capped, or null if too short. */
+function tidyKeyword(raw: string): string | null {
+  const k = Array.from(raw.trim().replace(/\s+/g, " "))
+    .slice(0, KEYWORD_MAX)
+    .join("");
+  return Array.from(k).length >= KEYWORD_MIN ? k : null;
+}
+
+/** The filters with one more keyword, unless it's too short, a repeat, or one too many. */
+export function addKeyword(f: ExploreFilters, text: string): ExploreFilters {
+  const k = tidyKeyword(text);
+  if (
+    !k ||
+    f.keywords.length >= KEYWORDS_MAX ||
+    f.keywords.some((x) => x.toLowerCase() === k.toLowerCase())
+  ) {
+    return f;
+  }
+  return { ...f, keywords: [...f.keywords, k] };
 }
 
 /**
@@ -31,8 +83,15 @@ export function parseExplore(url: URL): ExploreFilters {
     const f = formOf(raw);
     if (f && !forms.includes(f)) forms.push(f);
   }
+  const statuses: Status[] = [];
+  for (const raw of url.searchParams.getAll("status")) {
+    const st = statusOf(raw);
+    if (st && !statuses.includes(st)) statuses.push(st);
+  }
   const sort = url.searchParams.get("sort") === "az" ? "az" : "latest";
-  return { companies, forms, sort };
+  let f: ExploreFilters = { companies, forms, statuses, keywords: [], sort };
+  for (const raw of url.searchParams.getAll("keyword")) f = addKeyword(f, raw);
+  return f;
 }
 
 /** The Explore address for a set of filters; the default sort is left out. */
@@ -40,6 +99,8 @@ export function exploreHref(f: ExploreFilters): string {
   const p = new URLSearchParams();
   for (const c of f.companies) p.append("company", c);
   for (const form of f.forms) p.append("form", form);
+  for (const st of f.statuses) p.append("status", st);
+  for (const k of f.keywords) p.append("keyword", k);
   if (f.sort === "az") p.set("sort", "az");
   const qs = p.toString();
   return qs ? `/explore?${qs}` : "/explore";
@@ -47,7 +108,8 @@ export function exploreHref(f: ExploreFilters): string {
 
 export type QueryMatch =
   | { kind: "company"; ticker: string }
-  | { kind: "form"; form: Form };
+  | { kind: "form"; form: Form }
+  | { kind: "status"; status: Status };
 
 type Company = { ticker: string; name: string };
 
@@ -64,13 +126,8 @@ function companyTests(text: string): ((c: Company) => boolean)[] {
   ];
 }
 
-/** Search text compared as typed, ignoring case and runs of spaces. */
-function normalize(q: string): string {
-  return q.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
 /**
- * The tag search text names exactly: a filing type, a ticker, or a company's
+ * The tag search text names exactly: a filing type, a status, a ticker, or a company's
  * whole name, ignoring case and spacing. Anything else is a title search; the
  * suggestion list is where partial text finds a company. A name two tickers
  * share goes to the shorter ticker, then the earlier one alphabetically.
@@ -80,6 +137,8 @@ export function exactMatch(q: string, companies: Company[]): QueryMatch | null {
   if (!text) return null;
   const form = formOf(text);
   if (form) return { kind: "form", form };
+  const status = statusOf(text);
+  if (status) return { kind: "status", status };
   for (const test of [
     (c: Company) => c.ticker.toLowerCase() === text,
     (c: Company) => normalize(c.name) === text,
@@ -97,11 +156,13 @@ export function likePattern(text: string): string {
 
 export type Suggestion =
   | { kind: "company"; ticker: string; name: string }
-  | { kind: "form"; form: Form };
+  | { kind: "form"; form: Form }
+  | { kind: "status"; status: Status };
 
 /**
- * Suggestions for partial search text, best first: a filing type, then
- * companies by exact ticker, ticker prefix, name prefix, and name substring.
+ * Suggestions for partial search text, best first: filing types whose names
+ * start with it, then statuses, then companies by exact ticker, ticker prefix,
+ * name prefix, and name substring.
  */
 export function suggestQuery(
   q: string,
@@ -111,8 +172,18 @@ export function suggestQuery(
   const text = q.trim().toLowerCase();
   if (!text) return [];
   const out: Suggestion[] = [];
-  const form = formOf(text);
-  if (form) out.push({ kind: "form", form });
+  const prefix = normalize(text);
+  for (const [alias, form] of FORM_ALIASES) {
+    if (
+      alias.startsWith(prefix) &&
+      !out.some((s) => s.kind === "form" && s.form === form)
+    ) {
+      out.push({ kind: "form", form });
+    }
+  }
+  for (const status of STATUSES) {
+    if (status.startsWith(prefix)) out.push({ kind: "status", status });
+  }
   const seen = new Set<string>();
   for (const test of companyTests(text)) {
     for (const c of companies.filter(test).sort(byTicker)) {
@@ -126,7 +197,12 @@ export function suggestQuery(
 
 /** The filters with one more company or filing type, once. */
 export function addMatch(f: ExploreFilters, m: QueryMatch): ExploreFilters {
-  return m.kind === "company"
-    ? { ...f, companies: [...new Set([...f.companies, m.ticker])] }
-    : { ...f, forms: [...new Set([...f.forms, m.form])] };
+  switch (m.kind) {
+    case "company":
+      return { ...f, companies: [...new Set([...f.companies, m.ticker])] };
+    case "form":
+      return { ...f, forms: [...new Set([...f.forms, m.form])] };
+    case "status":
+      return { ...f, statuses: [...new Set([...f.statuses, m.status])] };
+  }
 }

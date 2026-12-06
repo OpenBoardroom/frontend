@@ -48,7 +48,14 @@ const loaders: [string, (db: Kysely<DB>) => Promise<{ ok: boolean }>][] = [
   ["loadBallot", (db) => loadBallot(db, "2026-12-04")],
   [
     "loadExplore",
-    (db) => loadExplore(db, { companies: [], forms: [], sort: "latest" }),
+    (db) =>
+      loadExplore(db, {
+        companies: [],
+        forms: [],
+        statuses: [],
+        keywords: [],
+        sort: "latest",
+      }),
   ],
   ["loadCorrections", (db) => loadCorrections(db)],
 ];
