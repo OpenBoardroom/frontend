@@ -68,9 +68,6 @@ export default function Item({ loaderData }: Route.ComponentProps) {
             <strong>Withdrawn</strong>
           </p>
         ) : null}
-        {item.has_pending_change ? (
-          <p>A correction to this item is under review.</p>
-        ) : null}
         <ItemCard page={page} today={today} open />
         {corrections.length > 0 ? (
           <section aria-labelledby="own-corrections">

@@ -166,12 +166,27 @@ describe("ItemCard", () => {
       createElement(ItemCard, { page: fixturePage(), today: TODAY }),
     );
     const body = out.slice(out.indexOf("</summary>"));
-    expect(body).toContain('aria-label="The facts, Ratification of Auditor"');
+    // Named by proposal and date: titles such as this one recur every year.
+    expect(body).toContain('aria-label="The facts, Proposal 2, June 1, 2099"');
     expect(body).toContain(
-      'aria-label="The arguments, Ratification of Auditor"',
+      'aria-label="The arguments, Proposal 2, June 1, 2099"',
     );
     expect(body).toContain('href="/company/FIXT/2099-06-01/2"');
     expect(body).toContain("Open this item’s page");
+  });
+
+  it("says when a correction to the item is under review", () => {
+    const base = fixturePage();
+    const page = fixturePage({
+      item: { ...base.item, has_pending_change: true },
+    });
+    const out = html(createElement(ItemCard, { page, today: TODAY }));
+    expect(out.slice(out.indexOf("</summary>"))).toContain(
+      "A correction to this item is under review.",
+    );
+    expect(
+      html(createElement(ItemCard, { page: base, today: TODAY })),
+    ).not.toContain("under review.</p>");
   });
 
   it("draws the small bar for a single for/against result", () => {

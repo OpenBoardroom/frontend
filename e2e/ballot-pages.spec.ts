@@ -192,6 +192,13 @@ for (const js of [true, false]) {
       await expect(
         page.getByText("A correction to this item is under review."),
       ).toBeVisible();
+      // The company page's card says so too, inside its body.
+      await page.goto("/company/BRK-B");
+      const three = card(page, "Proposal 3").first();
+      await three.locator("summary").click();
+      await expect(
+        three.getByText("A correction to this item is under review."),
+      ).toBeVisible();
     });
 
     test("a withdrawn item stays listed and is marked", async ({ page }) => {
@@ -257,19 +264,20 @@ for (const js of [true, false]) {
       const title =
         "Report on Financial Risks and Costs of Climate Commitments";
       const four = card(page, title);
+      const name = "Proposal 4, January 15, 2026";
       await expect(four.locator("summary")).toContainText(
         "Costco Wholesale · January 15, 2026 · Proposal 4",
       );
       await expect(
-        page.getByRole("region", { name: `The facts, ${title}` }),
+        page.getByRole("region", { name: `The facts, ${name}` }),
       ).toBeHidden();
       await four.locator("summary").click();
       await expect(four).toHaveAttribute("open");
       await expect(
-        page.getByRole("region", { name: `The facts, ${title}` }),
+        page.getByRole("region", { name: `The facts, ${name}` }),
       ).toBeVisible();
       const args = page.getByRole("region", {
-        name: `The arguments, ${title}`,
+        name: `The arguments, ${name}`,
       });
       await expect(args.getByText("Proponents", { exact: true })).toBeVisible();
       await expect(args.getByText("Board", { exact: true })).toBeVisible();

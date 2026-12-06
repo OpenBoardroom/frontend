@@ -31,8 +31,11 @@ export function ItemCard({
     today,
   );
   const path = `/company/${page.ticker}/${meeting.date}/${item.number}`;
-  // Several cards share a page, so each region is named for its item.
-  const context = open ? undefined : title;
+  // Several cards share a page, so each region is named for its item. Titles
+  // recur every year ("Ratification of Auditor"); proposal and date don't.
+  const context = open
+    ? undefined
+    : `Proposal ${item.number}, ${formatDate(meeting.date, "long")}`;
   const head = (
     <>
       <div className="main">
@@ -63,6 +66,9 @@ export function ItemCard({
   );
   const body = (
     <div className="body">
+      {item.has_pending_change ? (
+        <p>A correction to this item is under review.</p>
+      ) : null}
       <p className="muted">
         {[typeLabel(item.type ?? ""), effectLabel(item.effect)]
           .filter(Boolean)
