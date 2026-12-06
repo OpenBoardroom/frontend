@@ -58,7 +58,7 @@ export function SiteHeader() {
               id="site-search"
               name="q"
               type="search"
-              placeholder="Search companies or filing types…"
+              placeholder={`${SEARCH_LABEL}…`}
               maxLength={200}
             />
           </form>

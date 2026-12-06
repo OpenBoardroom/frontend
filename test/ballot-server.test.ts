@@ -13,6 +13,7 @@ import {
   loadCorrections,
   loadExplore,
   loadItem,
+  loadItems,
   pageHeaders,
   withDb,
 } from "../app/server/ballot";
@@ -58,6 +59,21 @@ const loaders: [string, (db: Kysely<DB>) => Promise<{ ok: boolean }>][] = [
       }),
   ],
   ["loadCorrections", (db) => loadCorrections(db)],
+  [
+    "loadItems",
+    (db) =>
+      loadItems(
+        db,
+        {
+          companies: [],
+          forms: [],
+          statuses: ["pending"],
+          keywords: ["report"],
+          sort: "latest",
+        },
+        "2026-12-06",
+      ),
+  ],
 ];
 
 beforeEach(() => {

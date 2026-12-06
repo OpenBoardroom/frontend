@@ -1,11 +1,13 @@
 import { afterAll, describe, expect, it } from "vitest";
+import { itemStatus } from "../app/lib/ballot";
+import type { ExploreFilters, ItemHit } from "../app/server/ballot";
 import {
   loadBallot,
   loadCompany,
   loadCorrections,
   loadExplore,
   loadItem,
-  loadTitleSearch,
+  loadItems,
 } from "../app/server/ballot";
 import { createDb } from "../app/server/db/client";
 
@@ -194,13 +196,24 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     expect(rows[0]?.ticker).toBe("AAPL");
   });
 
+  const T = "2026-12-06";
+  const none: ExploreFilters = {
+    companies: [],
+    forms: [],
+    statuses: [],
+    keywords: [],
+    sort: "latest",
+  };
+  const ids = (r: { rows: ItemHit[] }) =>
+    r.rows.map((h) => `${h.ticker} ${h.number}`);
+  const items = async (f: Partial<ExploreFilters>) =>
+    value(loadItems(db, { ...none, ...f }, T));
+
   it("finds titles containing the text, newest meeting first", async () => {
-    const r = await value(loadTitleSearch(db, "costs", []));
-    expect(
-      r.rows.map((h) => `${h.ticker} ${h.meetingDate} ${h.number}`),
-    ).toEqual(["AAPL 2026-02-24 5", "COST 2026-01-15 4"]);
+    const r = await items({ keywords: ["costs"] });
+    expect(ids(r)).toEqual(["AAPL 5", "COST 4"]);
     expect(r.more).toBe(false);
-    const clima = await value(loadTitleSearch(db, "clima", []));
+    const clima = await items({ keywords: ["clima"] });
     expect(clima.rows).toEqual([
       {
         ticker: "COST",
@@ -212,13 +225,76 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     ]);
   });
 
-  it("narrows title results to the given companies, in any case", async () => {
-    const r = await value(loadTitleSearch(db, "COSTS", ["COST"]));
-    expect(r.rows.map((h) => h.ticker)).toEqual(["COST"]);
+  it("narrows to the given companies, in any case", async () => {
+    expect(
+      ids(await items({ keywords: ["COSTS"], companies: ["COST"] })),
+    ).toEqual(["COST 4"]);
   });
 
   it("searches wildcards literally", async () => {
-    expect((await value(loadTitleSearch(db, "__", []))).rows).toEqual([]);
-    expect((await value(loadTitleSearch(db, "%", []))).rows).toEqual([]);
+    expect((await items({ keywords: ["__"] })).rows).toEqual([]);
+    expect((await items({ keywords: ["%%"] })).rows).toEqual([]);
+  });
+
+  it("orders items numerically within a meeting, newest meeting first", async () => {
+    expect(ids(await items({ keywords: ["report"] }))).toEqual([
+      "BRK-B 2",
+      "BRK-B 4",
+      "AAPL 5",
+      "COST 4",
+    ]);
+  });
+
+  it("bounds keywords by status and by the Results filing type", async () => {
+    const closed = ["BRK-B 4", "AAPL 5", "COST 4"];
+    expect(
+      ids(await items({ keywords: ["report"], statuses: ["closed"] })),
+    ).toEqual(closed);
+    expect(
+      ids(await items({ keywords: ["report"], forms: ["results"] })),
+    ).toEqual(closed);
+    expect(
+      ids(await items({ keywords: ["report"], forms: ["proxy"] })),
+    ).toHaveLength(4);
+    expect(
+      ids(await items({ keywords: ["report"], forms: ["proxy", "results"] })),
+    ).toHaveLength(4);
+  });
+
+  it("lists a status alone, and needs every keyword", async () => {
+    expect(ids(await items({ statuses: ["withdrawn"] }))).toEqual(["BRK-B 2"]);
+    expect(ids(await items({ keywords: ["report", "costs"] }))).toEqual([
+      "AAPL 5",
+      "COST 4",
+    ]);
+  });
+
+  it("agrees with itemStatus for every seeded item and status", async () => {
+    const all: { key: string; status: string }[] = [];
+    for (const t of ["COST", "AAPL", "BRK-B", "FIXT"]) {
+      const c = await value(loadCompany(db, t));
+      for (const m of c?.meetings ?? []) {
+        for (const i of m.items) {
+          all.push({
+            key: `${t} ${i.item.number}`,
+            status: itemStatus(
+              i.item.status ?? "",
+              i.results.length > 0,
+              m.date,
+              T,
+            ),
+          });
+        }
+      }
+    }
+    for (const st of ["withdrawn", "active", "pending", "closed"] as const) {
+      const got = ids(await items({ statuses: [st] })).sort();
+      const want = all
+        .filter((a) => a.status === st)
+        .map((a) => a.key)
+        .sort();
+      expect(got, st).toEqual(want);
+      expect(want.length, st).toBeGreaterThan(0);
+    }
   });
 });

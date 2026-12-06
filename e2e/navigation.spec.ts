@@ -10,7 +10,9 @@ async function expectBar(page: Page) {
     await expect(nav.getByRole("link", { name, exact: true })).toBeAttached();
   }
   await expect(
-    page.getByRole("searchbox", { name: "Search companies or filing types" }),
+    page.getByRole("searchbox", {
+      name: "Search companies, proposal titles, statuses, or filing types",
+    }),
   ).toBeVisible();
 }
 
@@ -44,12 +46,12 @@ test("links and search work without JavaScript", async ({ browser }) => {
     .getByRole("link", { name: "Explore" })
     .click();
   await expect(page).toHaveURL(/\/explore$/);
-  const bar = page
-    .getByRole("banner")
-    .getByRole("searchbox", { name: "Search companies or filing types" });
+  const bar = page.getByRole("banner").getByRole("searchbox", {
+    name: "Search companies, proposal titles, statuses, or filing types",
+  });
   await bar.fill("water");
   await bar.press("Enter");
-  await expect(page).toHaveURL(/\/explore\?q=water$/);
+  await expect(page).toHaveURL(/\/explore\?keyword=water$/);
   await context.close();
 });
 
@@ -66,7 +68,9 @@ test("on a phone the links fold into a menu and nothing overflows", async ({
     await expect(menu.getByRole("link", { name, exact: true })).toBeVisible();
   }
   await expect(
-    page.getByRole("searchbox", { name: "Search companies or filing types" }),
+    page.getByRole("searchbox", {
+      name: "Search companies, proposal titles, statuses, or filing types",
+    }),
   ).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);

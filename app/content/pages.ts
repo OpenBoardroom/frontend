@@ -12,7 +12,8 @@ export const NAV_LINKS: readonly NavLink[] = [
   { label: "Roadmap", to: "/roadmap" },
 ];
 
-export const SEARCH_LABEL = "Search companies or filing types";
+export const SEARCH_LABEL =
+  "Search companies, proposal titles, statuses, or filing types";
 
 export const PAGES: { roadmap: Page } = {
   // Spec 2026-11-29-roadmap-page-design.md.

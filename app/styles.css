@@ -897,6 +897,25 @@ main {
   border-radius: 999px;
 }
 
+.tag-status {
+  border-color: var(--ob-muted);
+  border-radius: 999px;
+  border-style: dashed;
+}
+
+/* A keyword is the reader's own text: it may be long and unbroken. */
+.tag-keyword {
+  border-color: var(--ob-muted);
+  border-radius: 4px;
+  border-style: dashed;
+  max-width: 100%;
+}
+
+.tag-keyword > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .tag a,
 .tag button {
   display: inline-flex;

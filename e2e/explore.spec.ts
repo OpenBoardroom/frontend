@@ -11,8 +11,9 @@ const SCREENS = ".superpowers/sdd/2026-12-04-ballot-pages/screens";
 // it, it stays a plain search box.
 const box = (page: Page, js = false) =>
   page.getByRole("main").getByRole(js ? "combobox" : "searchbox", {
-    name: "Search companies or filing types",
+    name: LABEL,
   });
+const LABEL = "Search companies, proposal titles, statuses, or filing types";
 const rows = (page: Page) => page.locator("main ul.explore-list > li");
 const titles = (page: Page) => page.locator("main ul.title-list > li");
 
@@ -111,76 +112,84 @@ for (const js of [true, false]) {
       await expect(page.locator(".tag-company")).toHaveCount(1);
     });
 
-    test("text that matches nothing says so and keeps the tags", async ({
+    test("text that matches nothing becomes a keyword tag, keeping the others", async ({
       page,
     }) => {
       await page.goto("/explore?company=AAPL&form=results");
       await submit(page, "zzz", js);
+      await expect(page).toHaveURL(
+        /\/explore\?company=AAPL&form=results&keyword=zzz$/,
+      );
       await expect(
-        page.getByText("No proposal titles contain 'zzz'"),
+        page.getByText("No proposals match these filters."),
       ).toBeVisible();
-      await expect(page).toHaveURL(/q=zzz/);
       await expect(page.locator(".tag-company")).toHaveText(/AAPL/);
       await expect(page.locator(".tag-form")).toHaveText(/Results/);
-      await expect(rows(page)).toHaveCount(1);
+      await expect(page.locator(".tag-keyword")).toHaveText(/“zzz”/);
+      // Proposals replace the company list.
+      await expect(rows(page)).toHaveCount(0);
     });
 
-    test("the no-match page and the redirect are not cached", async ({
+    test("the redirect and too-short page aren't cached; tag pages are", async ({
       request,
     }) => {
-      const miss = await request.get("/explore?q=zzz");
-      expect(miss.status()).toBe(200);
-      expect(miss.headers()["cache-control"]).toBe("no-store");
+      const typed = await request.get("/explore?q=zzz", { maxRedirects: 0 });
+      expect(typed.status()).toBe(302);
+      expect(typed.headers().location).toBe("/explore?keyword=zzz");
+      expect(typed.headers()["cache-control"]).toBe("no-store");
       const hit = await request.get("/explore?q=AAPL&junk=1", {
         maxRedirects: 0,
       });
       expect(hit.status()).toBe(302);
       expect(hit.headers().location).toBe("/explore?company=AAPL");
       expect(hit.headers()["cache-control"]).toBe("no-store");
+      const short = await request.get("/explore?q=a");
+      expect(short.headers()["cache-control"]).toBe("no-store");
+      const tagged = await request.get("/explore?keyword=zzz&status=closed");
+      expect(tagged.headers()["cache-control"]).toBe(
+        "public, max-age=60, s-maxage=300",
+      );
     });
 
-    test("a hostile query is shown as text", async ({ page }) => {
+    test("a hostile keyword is shown as text", async ({ page }) => {
       let dialog = false;
       page.on("dialog", async (d) => {
         dialog = true;
         await d.dismiss();
       });
       const hostile = "<img src=x onerror=alert(1)>";
-      await page.goto(`/explore?q=${encodeURIComponent(hostile)}`);
-      await expect(
-        page.getByText(`No proposal titles contain '${hostile}'`),
-      ).toBeVisible();
+      await page.goto(`/explore?keyword=${encodeURIComponent(hostile)}`);
+      await expect(page.locator(".tag-keyword")).toContainText(hostile);
       await expect(page.locator("main img")).toHaveCount(0);
       expect(dialog).toBe(false);
     });
 
-    test("a long unbroken query doesn't scroll the page sideways", async ({
+    test("a long unbroken keyword doesn't scroll the page sideways", async ({
       page,
     }) => {
       await page.setViewportSize({ width: 375, height: 800 });
-      await page.goto(`/explore?q=${"y".repeat(200)}`);
-      await expect(page.getByText("No proposal titles contain")).toBeVisible();
+      await page.goto(`/explore?keyword=${"y".repeat(200)}`);
+      await expect(
+        page.getByText("No proposals match these filters."),
+      ).toBeVisible();
       const width = await page.evaluate(
         () => document.documentElement.scrollWidth,
       );
       expect(width).toBeLessThanOrEqual(375);
     });
 
-    test("a long query is capped at 200 characters", async ({ page }) => {
-      await page.goto(`/explore?q=${"y".repeat(1000)}`);
-      const text = await page.locator("main h2 bdi").textContent();
+    test("a long keyword is capped at 200 characters", async ({ page }) => {
+      await page.goto(`/explore?keyword=${"y".repeat(1000)}`);
+      const text = await page.locator(".tag-keyword bdi").textContent();
       expect(text).toHaveLength(200);
     });
 
-    test("the echoed query is isolated from the surrounding text", async ({
+    test("the keyword is isolated from the text around it", async ({
       page,
     }) => {
-      // A right-to-left override in the query can't reorder the sentence around it.
-      await page.goto(`/explore?q=${encodeURIComponent("water‮abc")}`);
-      await expect(page.locator("main h2 bdi")).toHaveText("water‮abc");
-      await expect(page.getByRole("status")).toHaveText(
-        "No proposal titles contain 'water‮abc'",
-      );
+      // A right-to-left override in a keyword can't reorder the tag around it.
+      await page.goto(`/explore?keyword=${encodeURIComponent("water‮abc")}`);
+      await expect(page.locator(".tag-keyword bdi")).toHaveText("water‮abc");
     });
 
     test("A-Z reorders, and Latest filing restores the order", async ({
@@ -205,37 +214,34 @@ for (const js of [true, false]) {
       page,
     }) => {
       await page.goto("/ballot");
-      const bar = page.getByRole("searchbox", {
-        name: "Search companies or filing types",
-      });
+      const bar = page.getByRole("searchbox", { name: LABEL });
       await bar.fill("apple");
       await bar.press("Enter");
       await expect(page).toHaveURL(/\/explore\?company=AAPL$/);
       await expect(page.locator(".tag-company")).toHaveText(/AAPL/);
     });
 
-    test("the top bar's search lists proposal titles for other text", async ({
+    test("the top bar's search turns other text into a keyword", async ({
       page,
     }) => {
       await page.goto("/ballot");
-      const bar = page.getByRole("searchbox", {
-        name: "Search companies or filing types",
-      });
+      const bar = page.getByRole("searchbox", { name: LABEL });
+      await expect(bar).toHaveAttribute("placeholder", `${LABEL}…`);
       await bar.fill("Costs");
       await bar.press("Enter");
-      await expect(page).toHaveURL(/\/explore\?q=Costs$/);
+      await expect(page).toHaveURL(/\/explore\?keyword=Costs$/);
       await expect(titles(page)).toHaveCount(2);
     });
 
-    test("text that isn't an exact match lists the proposals whose title contains it", async ({
+    test("a keyword lists the proposals whose title contains it", async ({
       page,
     }) => {
       await page.goto("/explore");
+      await expect(box(page, js)).toHaveAttribute("placeholder", `${LABEL}…`);
       await submit(page, "Clima", js);
+      await expect(page).toHaveURL(/\/explore\?keyword=Clima$/);
       await expect(
-        page.getByRole("heading", {
-          name: "Proposal titles containing 'Clima'",
-        }),
+        page.getByRole("heading", { name: "Proposals" }),
       ).toBeVisible();
       await expect(titles(page)).toHaveCount(1);
       await expect(titles(page).first()).toContainText(
@@ -246,20 +252,22 @@ for (const js of [true, false]) {
           name: "Report on Financial Risks and Costs of Climate Commitments",
         }),
       ).toHaveAttribute("href", "/company/COST/2026-01-15/4");
+      // Proposals have a fixed order, so the sort links go.
+      await expect(page.getByText("Sorted by:")).toHaveCount(0);
     });
 
-    test("title results are newest first and narrowed by company tags", async ({
+    test("keyword results are newest first and narrowed by company tags", async ({
       page,
     }) => {
-      await page.goto("/explore?q=Costs");
+      await page.goto("/explore?keyword=Costs");
       await expect(titles(page)).toHaveCount(2);
       await expect(titles(page).nth(0)).toContainText("Apple");
       await expect(titles(page).nth(1)).toContainText("Costco Wholesale");
-      await page.goto("/explore?company=COST&q=Costs");
+      await page.goto("/explore?company=COST&keyword=Costs");
       await expect(titles(page)).toHaveCount(1);
       await expect(titles(page).first()).toContainText("Costco Wholesale");
       // An unknown company tag is dropped, so it doesn't empty the results.
-      await page.goto("/explore?company=NOPE&q=costs");
+      await page.goto("/explore?company=NOPE&keyword=costs");
       await expect(titles(page)).toHaveCount(2);
     });
 
@@ -270,10 +278,56 @@ for (const js of [true, false]) {
       await expect(
         page.getByText("Type at least 2 characters to search proposal titles."),
       ).toBeVisible();
-      await page.goto("/explore?q=__");
+      await page.goto("/explore?keyword=__");
       await expect(
-        page.getByText("No proposal titles contain '__'"),
+        page.getByText("No proposals match these filters."),
       ).toBeVisible();
+    });
+
+    test("adding a company keeps keyword and status tags", async ({ page }) => {
+      await page.goto("/explore?keyword=report&status=closed");
+      await submit(page, "costco wholesale", js);
+      await expect(page).toHaveURL(
+        /\/explore\?company=COST&status=closed&keyword=report$/,
+      );
+      await expect(titles(page)).toHaveCount(1);
+      await expect(titles(page).first()).toContainText("Proposal 4");
+    });
+
+    test("a status alone lists its proposals; Results bounds keywords", async ({
+      page,
+    }) => {
+      await page.goto("/explore");
+      await submit(page, "pending", js);
+      await expect(page).toHaveURL(/\/explore\?status=pending$/);
+      await expect(page.locator(".tag-status")).toHaveText(/Pending/);
+      await expect(titles(page)).toHaveCount(5);
+      await page.goto("/explore?form=results&keyword=report");
+      await expect(titles(page)).toHaveCount(3);
+      const remove = page.getByRole(js ? "button" : "link", {
+        name: "Remove filter Results",
+      });
+      await remove.click();
+      await expect(page).toHaveURL(/\/explore\?keyword=report$/);
+      await expect(titles(page)).toHaveCount(4);
+    });
+
+    test("keyword and status tags show and remove themselves", async ({
+      page,
+    }) => {
+      await page.goto("/explore?status=closed&keyword=report");
+      await expect(page.locator(".tag-keyword")).toHaveText(/“report”/);
+      await expect(page.locator(".tag-status")).toHaveText(/Closed/);
+      await page
+        .getByRole(js ? "button" : "link", { name: "Remove filter report" })
+        .click();
+      await expect(page).toHaveURL(/\/explore\?status=closed$/);
+      await page
+        .getByRole(js ? "button" : "link", { name: "Remove filter Closed" })
+        .click();
+      await expect(page).toHaveURL(/\/explore$/);
+      await expect(page.getByText("Sorted by:")).toBeVisible();
+      await expect(rows(page)).toHaveCount(4);
     });
 
     test("the amended meeting reads Results amended, the 8-K/A-only one Results filed", async ({
@@ -300,7 +354,8 @@ for (const js of [true, false]) {
       for (const path of [
         "/explore",
         "/explore?company=AAPL&form=results",
-        "/explore?q=zzz",
+        "/explore?keyword=zzz",
+        "/explore?keyword=report&status=closed",
       ]) {
         for (const width of [360, 1280]) {
           await page.setViewportSize({ width, height: 800 });
@@ -374,6 +429,20 @@ test.describe("explore suggestions, JavaScript on", () => {
     ).toBeVisible();
   });
 
+  test("partial filing-type and status text is suggested", async ({ page }) => {
+    await page.goto("/explore");
+    await combo(page).fill("pro");
+    await expect(options(page).first()).toContainText("Proxy");
+    await expect(options(page).first()).toContainText("filing type");
+    await combo(page).fill("pend");
+    await expect(options(page).first()).toContainText("Pending");
+    await expect(options(page).first()).toContainText("status");
+    await combo(page).press("ArrowDown");
+    await combo(page).press("Enter");
+    await expect(page).toHaveURL(/\/explore\?status=pending$/);
+    await expect(page.locator(".tag-status")).toHaveText(/Pending/);
+  });
+
   test("a filing-type alias is suggested and added", async ({ page }) => {
     await page.goto("/explore");
     await combo(page).fill("8-K");
@@ -422,9 +491,9 @@ test.describe("explore suggestions, JavaScript on", () => {
     await combo(page).fill("App");
     await expect(options(page).first()).toContainText("AAPL");
     await combo(page).press("Enter");
-    await expect(page).toHaveURL(/q=App/);
+    await expect(page).toHaveURL(/keyword=App/);
     await expect(
-      page.getByRole("heading", { name: "Proposal titles containing 'App'" }),
+      page.getByRole("heading", { name: "Proposals" }),
     ).toBeVisible();
   });
 
@@ -433,18 +502,18 @@ test.describe("explore suggestions, JavaScript on", () => {
     await combo(page).fill("Costs");
     await combo(page).press("ArrowUp");
     await combo(page).press("Enter");
-    await expect(page).toHaveURL(/q=Costs/);
+    await expect(page).toHaveURL(/keyword=Costs/);
     await expect(page.locator("main ul.title-list > li")).toHaveCount(2);
     await page.goto("/explore");
     await combo(page).fill("Costs");
     await options(page).last().click();
-    await expect(page).toHaveURL(/q=Costs/);
+    await expect(page).toHaveURL(/keyword=Costs/);
     // Even after arrowing to a suggestion, clicking the last option searches.
     await page.goto("/explore");
     await combo(page).fill("App");
     await combo(page).press("ArrowDown");
     await options(page).last().click();
-    await expect(page).toHaveURL(/q=App/);
+    await expect(page).toHaveURL(/keyword=App/);
     await expect(page.locator(".tag-company")).toHaveCount(0);
   });
 
@@ -474,7 +543,7 @@ test.describe("explore suggestions, JavaScript on", () => {
     await expect(options(page)).toHaveCount(1);
     await combo(page).press("Enter");
     await expect(
-      page.getByText("No proposal titles contain 'zzz'"),
+      page.getByText("No proposals match these filters."),
     ).toBeVisible();
     await expect(page.locator(".tag-company")).toHaveText(/AAPL/);
   });
