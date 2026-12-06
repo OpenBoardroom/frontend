@@ -7,9 +7,12 @@ import { expect, type Page, test } from "@playwright/test";
 
 const SCREENS = ".superpowers/sdd/2026-12-04-ballot-pages/screens";
 
-const facts = (page: Page) => page.getByRole("region", { name: /^The facts/ });
+const facts = (page: Page) => page.getByRole("region", { name: "The facts" });
 const discussion = (page: Page) =>
-  page.getByRole("region", { name: /^State of discussion/ });
+  page.getByRole("region", { name: "The arguments" });
+
+const card = (page: Page, title: string) =>
+  page.locator("details.item", { hasText: title });
 
 async function noOverflow(page: Page, width: number) {
   const scrollWidth = await page.evaluate(
@@ -64,8 +67,15 @@ for (const js of [true, false]) {
       ).toHaveAttribute("href", /sec\.gov.*cost-20260115\.htm/);
 
       const d = discussion(page);
-      await expect(d.getByText("The proponent argues")).toBeVisible();
-      await expect(d.getByText("The board argues")).toBeVisible();
+      await expect(d.getByText("The arguments", { exact: true })).toBeVisible();
+      const proponents = d.getByText("Proponents", { exact: true });
+      const board = d.getByText("Board", { exact: true });
+      await expect(proponents).toBeVisible();
+      await expect(board).toBeVisible();
+      // Two columns, the proponents first.
+      const px = (await proponents.boundingBox())?.x ?? 0;
+      const bx = (await board.boundingBox())?.x ?? 0;
+      expect(bx).toBeGreaterThan(px);
       await expect(
         d.getByText("Drafted with AI from the proxy and checked by a person"),
       ).toBeVisible();
@@ -120,9 +130,22 @@ for (const js of [true, false]) {
         d.getByText("Shareholders are asked to ratify"),
       ).toBeVisible();
       await expect(d.getByText("Written by a reviewer")).toBeVisible();
-      await expect(d.getByText("The proponent argues")).toHaveCount(0);
+      await expect(d.getByText("Proponents", { exact: true })).toHaveCount(0);
       await expect(d.getByText("Pending text")).toHaveCount(0);
       await expect(page.getByText("Management proposal")).toBeVisible();
+    });
+
+    test("the argument columns stack on a narrow screen", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto("/company/COST/2026-01-15/4");
+      const d = discussion(page);
+      const py =
+        (await d.getByText("Proponents", { exact: true }).boundingBox())?.y ??
+        0;
+      const by =
+        (await d.getByText("Board", { exact: true }).boundingBox())?.y ?? 0;
+      expect(by).toBeGreaterThan(py);
+      await noOverflow(page, 360);
     });
 
     test("a director election has a row per nominee", async ({ page }) => {
@@ -160,9 +183,7 @@ for (const js of [true, false]) {
       await expect(facts(page).getByText("Result")).toHaveCount(0);
       await page.goto("/company/FIXT");
       await expect(
-        page
-          .getByRole("listitem")
-          .filter({ hasText: "Ratification of Auditor" }),
+        card(page, "Ratification of Auditor").locator("summary"),
       ).toContainText("Vote on Jun 1");
     });
 
@@ -171,6 +192,13 @@ for (const js of [true, false]) {
       await expect(
         page.getByText("A correction to this item is under review."),
       ).toBeVisible();
+      // The company page's card says so too, inside its body.
+      await page.goto("/company/BRK-B");
+      const three = card(page, "Proposal 3").first();
+      await three.locator("summary").click();
+      await expect(
+        three.getByText("A correction to this item is under review."),
+      ).toBeVisible();
     });
 
     test("a withdrawn item stays listed and is marked", async ({ page }) => {
@@ -178,9 +206,7 @@ for (const js of [true, false]) {
       await expect(page.getByText("Withdrawn").first()).toBeVisible();
       await page.goto("/company/BRK-B");
       await expect(
-        page
-          .getByRole("listitem")
-          .filter({ hasText: "Report on Political Contributions" }),
+        card(page, "Report on Political Contributions").locator("summary"),
       ).toContainText("Withdrawn");
     });
 
@@ -214,13 +240,47 @@ for (const js of [true, false]) {
         page.getByRole("link", { name: /^Results filing/ }),
       ).toHaveAttribute("href", /aapl-20260224a\.htm/);
       await expect(
-        page.getByRole("listitem").filter({
-          hasText: "Report on Risks and Costs Related to Operations",
-        }),
+        card(page, "Report on Risks and Costs Related to Operations").locator(
+          "summary",
+        ),
       ).toContainText("Failed · 1.1% for");
+      // The item's own page is linked from inside its card, not its header.
       await expect(
-        page.getByRole("link", { name: /Election of Directors/ }),
+        card(page, "Election of Directors").locator("a", {
+          hasText: "Open this item’s page",
+        }),
       ).toHaveAttribute("href", "/company/AAPL/2026-02-24/1");
+    });
+
+    test("company page cards start closed and open to both sections", async ({
+      page,
+    }) => {
+      await page.goto("/company/COST");
+      const cards = page.locator("details.item");
+      await expect(cards).toHaveCount(4);
+      for (const c of await cards.all()) {
+        await expect(c).not.toHaveAttribute("open");
+      }
+      const title =
+        "Report on Financial Risks and Costs of Climate Commitments";
+      const four = card(page, title);
+      const name = "Proposal 4, January 15, 2026";
+      await expect(four.locator("summary")).toContainText(
+        "Costco Wholesale · January 15, 2026 · Proposal 4",
+      );
+      await expect(
+        page.getByRole("region", { name: `The facts, ${name}` }),
+      ).toBeHidden();
+      await four.locator("summary").click();
+      await expect(four).toHaveAttribute("open");
+      await expect(
+        page.getByRole("region", { name: `The facts, ${name}` }),
+      ).toBeVisible();
+      const args = page.getByRole("region", {
+        name: `The arguments, ${name}`,
+      });
+      await expect(args.getByText("Proponents", { exact: true })).toBeVisible();
+      await expect(args.getByText("Board", { exact: true })).toBeVisible();
     });
 
     test("a ticker with a hyphen renders, and the ticker's case is forgiven", async ({

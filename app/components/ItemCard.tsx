@@ -1,0 +1,111 @@
+import { Link } from "react-router";
+import { cardResult, effectLabel, formatDate, typeLabel } from "~/lib/ballot";
+import type { ItemPage } from "~/server/ballot";
+import { ItemDiscussion } from "./ItemDiscussion";
+import { ItemFacts } from "./ItemFacts";
+import { VoteBar } from "./VoteBar";
+
+/**
+ * One ballot item as the About page's example cards show it: a header with
+ * the company, date, proposal number, title, what it asks and the result,
+ * over the facts and the arguments. Closed on the company page; open on the
+ * item's own page, where it is a plain box so its title keeps its h1 role
+ * (a heading inside <summary> loses it).
+ */
+export function ItemCard({
+  page,
+  today,
+  open = false,
+}: {
+  page: ItemPage;
+  today: string;
+  open?: boolean;
+}) {
+  const { item, meeting } = page;
+  const title = item.title ?? "";
+  const ask = item.request ?? item.source_quote;
+  const { text, share } = cardResult(
+    item.status ?? "",
+    page.results,
+    meeting.date,
+    today,
+  );
+  const path = `/company/${page.ticker}/${meeting.date}/${item.number}`;
+  // Several cards share a page, so each region is named for its item. Titles
+  // recur every year ("Ratification of Auditor"); proposal and date don't.
+  const context = open
+    ? undefined
+    : `Proposal ${item.number}, ${formatDate(meeting.date, "long")}`;
+  const head = (
+    <>
+      <div className="main">
+        <p className="meta">
+          {page.companyName} · {formatDate(meeting.date, "long")} · Proposal{" "}
+          {item.number}
+        </p>
+        {open ? <h1>{title}</h1> : <h3>{title}</h3>}
+        {ask ? <p className="sum">{ask}</p> : null}
+      </div>
+      <div className="mini">
+        {text}
+        {share === null ? null : (
+          <VoteBar
+            size="small"
+            pieces={[
+              { key: "for", color: "c-for", pct: share },
+              {
+                key: "against",
+                color: "c-against",
+                pct: Math.round((100 - share) * 10) / 10,
+              },
+            ]}
+          />
+        )}
+      </div>
+    </>
+  );
+  const body = (
+    <div className="body">
+      {item.has_pending_change ? (
+        <p>A correction to this item is under review.</p>
+      ) : null}
+      <p className="muted">
+        {[typeLabel(item.type ?? ""), effectLabel(item.effect)]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {open ? null : (
+        <p>
+          <Link to={path}>Open this item’s page →</Link>
+        </p>
+      )}
+      <ItemFacts page={page} today={today} context={context} />
+      <ItemDiscussion
+        type={item.type ?? ""}
+        texts={page.texts}
+        proxyUrl={item.source_url ?? meeting.proxyUrl}
+        corrections={page.corrections}
+        context={context}
+      />
+    </div>
+  );
+  if (open) {
+    return (
+      <div className="item open">
+        <div className="head">{head}</div>
+        {body}
+      </div>
+    );
+  }
+  return (
+    <details className="item">
+      <summary>
+        {head}
+        <span className="chev" aria-hidden="true">
+          ›
+        </span>
+      </summary>
+      {body}
+    </details>
+  );
+}

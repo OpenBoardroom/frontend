@@ -92,34 +92,59 @@ export function resultLine(r: VoteResult): {
   return { outcome: OUTCOME_LABELS[r.outcome] ?? r.outcome, note: null };
 }
 
+/**
+ * One side's argument: its text, "none" when a reviewer approved an empty
+ * text (the filing has no statement from that side), or "pending" when no
+ * text is approved yet. Only "none" may be shown as "posted no comment".
+ */
+export type Side =
+  | { state: "text"; text: Text }
+  | { state: "none" }
+  | { state: "pending" };
+export type Who = "proponent" | "board";
+
+export function sidePlaceholder(who: Who, state: "none" | "pending"): string {
+  return state === "none"
+    ? `The ${who} posted no comment.`
+    : `The ${who}'s statement is still under review.`;
+}
+
 export function discussionFor(
   type: string,
   texts: ItemText[],
 ): {
   summary: Text | null;
-  proponent: Text | null;
-  board: Text | null;
+  proponent: Side | null;
+  board: Side | null;
+  showSides: boolean;
   pendingNote: string | null;
 } {
-  const pick = (kind: string): Text | null => {
-    const t = texts.find((x) => x.kind === kind);
-    if (!t?.body) return null;
-    return {
-      body: t.body,
-      originNote: ORIGIN_NOTES[t.origin ?? ""] ?? "",
-    };
+  const text = (t: ItemText): Text | null =>
+    t.body?.trim()
+      ? { body: t.body, originNote: ORIGIN_NOTES[t.origin ?? ""] ?? "" }
+      : null;
+  const find = (kind: string) => texts.find((x) => x.kind === kind);
+  const side = (kind: string): Side => {
+    const t = find(kind);
+    if (!t) return { state: "pending" };
+    const body = text(t);
+    return body ? { state: "text", text: body } : { state: "none" };
   };
   const management = type === "management";
-  const summary = pick("summary");
-  const proponent = management ? null : pick("proponent_argument");
-  const board = management ? null : pick("board_argument");
+  const s = find("summary");
+  const summary = s ? text(s) : null;
+  const proponent = management ? null : side("proponent_argument");
+  const board = management ? null : side("board_argument");
+  const showSides = [proponent, board].some(
+    (x) => x !== null && x.state !== "pending",
+  );
   const pendingNote =
-    summary || proponent || board
+    summary || showSides
       ? null
       : management
         ? MANAGEMENT_PENDING
         : SHAREHOLDER_PENDING;
-  return { summary, proponent, board, pendingNote };
+  return { summary, proponent, board, showSides, pendingNote };
 }
 
 export function fieldLabel(field: string): string {
@@ -300,4 +325,51 @@ const RECOMMENDATIONS: Record<string, string> = {
 export function recommendationLabel(r: string | null): string {
   if (r === null) return "No recommendation";
   return RECOMMENDATIONS[r] ?? r.replaceAll("_", " ");
+}
+
+/**
+ * The result line on an item's collapsed card, and the share for its small
+ * bar when the item had a single for/against vote. The outcome is always the
+ * company's own; the site never computes one.
+ */
+export function cardResult(
+  status: string,
+  results: VoteResult[],
+  meetingDate: string,
+  today: string,
+): { text: string; share: number | null } {
+  const only = (text: string) => ({ text, share: null });
+  if (status === "withdrawn") return only("Withdrawn");
+  if (results.length === 0) {
+    return only(
+      meetingDate >= today
+        ? `Vote on ${formatDate(meetingDate, "short")}`
+        : "Results not published yet",
+    );
+  }
+  if (results.some((r) => r.nominee_name !== null)) {
+    const stated = results.filter((r) => r.outcome !== null);
+    if (stated.length === results.length) {
+      const elected = stated.filter((r) => r.outcome === "elected").length;
+      return only(
+        elected === results.length
+          ? "All elected"
+          : `${elected} of ${results.length} elected`,
+      );
+    }
+    return only(
+      stated.length === 0
+        ? "Counts only; the company states no outcome"
+        : `Outcome stated for ${stated.length} of ${results.length} nominees`,
+    );
+  }
+  const [r] = results;
+  if (!r) return only("");
+  const { outcome } = resultLine(r);
+  const share = shareFor(r);
+  const pct = share === null ? null : `${share.toFixed(1)}% for`;
+  return {
+    text: [outcome ?? "Outcome not stated", pct].filter(Boolean).join(" · "),
+    share,
+  };
 }

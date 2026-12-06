@@ -36,18 +36,28 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     expect(await value(loadCompany(db, "NOPE"))).toBeNull();
   });
 
-  it("lists a company's meetings newest first with items, results and correction counts", async () => {
+  it("lists a company's meetings newest first with full items: texts, results and corrections", async () => {
     const c = await value(loadCompany(db, "COST"));
     expect(c?.meetings.map((m) => m.date)).toEqual(["2026-01-15"]);
     const items = c?.meetings[0]?.items ?? [];
-    expect(items.map((i) => i.number)).toEqual(["1", "2", "3", "4"]);
+    expect(items.map((i) => i.item.number)).toEqual(["1", "2", "3", "4"]);
     const four = items[3];
-    expect(four?.correctionCount).toBe(1);
+    expect(four?.corrections.map((c) => c.field)).toEqual(["lead_filer"]);
+    expect(four?.texts.map((t) => t.kind).sort()).toEqual([
+      "board_argument",
+      "proponent_argument",
+      "summary",
+    ]);
+    expect(four?.itemCount).toBe(4);
+    expect(four?.meeting.date).toBe("2026-01-15");
+    expect(four?.companyName).toBe(c?.name);
     expect(four?.results).toHaveLength(1);
     expect(four?.results[0]?.votes_for).toBe(4058782);
     expect(c?.meetings[0]?.resultsUrl).toContain("cost-20260115");
     const aapl = await value(loadCompany(db, "AAPL"));
-    const director = aapl?.meetings[0]?.items.find((i) => i.number === "1");
+    const director = aapl?.meetings[0]?.items.find(
+      (i) => i.item.number === "1",
+    );
     expect(director?.results.map((r) => r.nominee_name)).toEqual([
       "Wanda Austin",
       "Tim Cook",
@@ -55,7 +65,8 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     ]);
     const brk = await value(loadCompany(db, "BRK-B"));
     expect(
-      brk?.meetings[0]?.items.find((i) => i.number === "3")?.hasPendingChange,
+      brk?.meetings[0]?.items.find((i) => i.item.number === "3")?.item
+        .has_pending_change,
     ).toBe(true);
   });
 

@@ -3,7 +3,9 @@ import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
 import { type DbResult, dbFromEnv, query } from "./db/client";
 import type {
   DB,
+  PublicCorrections,
   PublishedBallotItems,
+  PublishedItemTexts,
   PublishedVoteResults,
 } from "./db/schema";
 
@@ -50,22 +52,6 @@ export type ExploreRow = {
 
 export type ItemFields = Omit<Selectable<PublishedBallotItems>, "meeting_date">;
 
-export type CompanyItem = {
-  id: string;
-  number: string;
-  title: string;
-  type: string;
-  effect: string | null;
-  status: string;
-  leadFiler: string | null;
-  representative: string | null;
-  coFilers: string[] | null;
-  boardRecommendation: string | null;
-  hasPendingChange: boolean;
-  correctionCount: number;
-  results: VoteResult[];
-};
-
 export type CompanyMeeting = {
   id: string;
   date: string;
@@ -74,7 +60,8 @@ export type CompanyMeeting = {
   format: string | null;
   proxyUrl: string | null;
   resultsUrl: string | null;
-  items: CompanyItem[];
+  /** Each item in full, as its own page loads it, for the item cards. */
+  items: ItemPage[];
 };
 
 export type CompanyPage = {
@@ -159,6 +146,78 @@ function toVoteResult(r: Selectable<PublishedVoteResults>): VoteResult {
 
 const upper = (s: string) => s.toUpperCase();
 
+type TextRow = Pick<
+  Selectable<PublishedItemTexts>,
+  "ballot_item_id" | "kind" | "body" | "origin"
+>;
+type CorrectionDbRow = Pick<
+  Selectable<PublicCorrections>,
+  | "ballot_item_id"
+  | "id"
+  | "field"
+  | "before"
+  | "after"
+  | "reason"
+  | "corrected_at"
+>;
+
+const TEXT_COLUMNS = ["ballot_item_id", "kind", "body", "origin"] as const;
+const CORRECTION_COLUMNS = [
+  "ballot_item_id",
+  "id",
+  "field",
+  "before",
+  "after",
+  "reason",
+  "corrected_at",
+] as const;
+
+/** One item as its page and its card show it, from rows already read. */
+function toItemPage(
+  row: Selectable<PublishedBallotItems>,
+  meeting: ItemPage["meeting"],
+  itemCount: number,
+  texts: TextRow[],
+  results: Selectable<PublishedVoteResults>[],
+  corrections: CorrectionDbRow[],
+): ItemPage {
+  const { meeting_date: _date, ...item } = row;
+  return {
+    ticker: must(item.ticker),
+    cik: must(item.cik),
+    companyName: displayName(must(item.company_name), must(item.ticker)),
+    meeting,
+    item,
+    itemCount,
+    texts: texts.map((t) => ({
+      kind: must(t.kind),
+      body: t.body,
+      origin: t.origin,
+    })),
+    results: results.map(toVoteResult),
+    corrections: corrections.map((c) => ({
+      id: must(c.id),
+      field: must(c.field),
+      before: c.before,
+      after: c.after,
+      reason: must(c.reason),
+      correctedAt: must(c.corrected_at),
+    })),
+  };
+}
+
+/** Rows grouped by their ballot item, keeping the rows' order. */
+function byItem<T extends { ballot_item_id: string | null }>(
+  rows: T[],
+): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const r of rows) {
+    const id = must(r.ballot_item_id);
+    map.set(id, [...(map.get(id) ?? []), r]);
+  }
+  return map;
+}
+
 export function loadCompany(
   db: Kysely<DB>,
   ticker: string,
@@ -193,10 +252,16 @@ export function loadCompany(
       .orderBy("id")
       .execute();
     const itemIds = items.map((i) => must(i.id));
-    const [results, corrections] =
+    const [texts, results, corrections] =
       itemIds.length === 0
-        ? [[], []]
+        ? [[], [], []]
         : await Promise.all([
+            db
+              .selectFrom("published_item_texts")
+              .select(TEXT_COLUMNS)
+              .where("ballot_item_id", "in", itemIds)
+              .orderBy("kind")
+              .execute(),
             db
               .selectFrom("published_vote_results")
               .selectAll()
@@ -206,51 +271,43 @@ export function loadCompany(
               .execute(),
             db
               .selectFrom("public_corrections")
-              .select(["ballot_item_id", sql<string>`count(*)`.as("n")])
+              .select(CORRECTION_COLUMNS)
               .where("ballot_item_id", "in", itemIds)
-              .groupBy("ballot_item_id")
+              .orderBy("corrected_at", "desc")
+              .orderBy("id", "desc")
               .execute(),
           ]);
-    const resultsByItem = new Map<string, VoteResult[]>();
-    for (const r of results) {
-      const list = resultsByItem.get(must(r.ballot_item_id)) ?? [];
-      list.push(toVoteResult(r));
-      resultsByItem.set(must(r.ballot_item_id), list);
-    }
-    const countByItem = new Map(
-      corrections.map((c) => [must(c.ballot_item_id), Number(c.n)]),
-    );
+    const textsByItem = byItem(texts);
+    const resultsByItem = byItem(results);
+    const correctionsByItem = byItem(corrections);
     return {
       ticker: must(first.ticker),
       cik: must(first.cik),
       name: displayName(must(first.company_name), must(first.ticker)),
       meetings: meetings.map((m): CompanyMeeting => {
         const own = items.filter((i) => i.meeting_id === m.id);
-        return {
+        const meeting = {
           id: must(m.id),
           date: m.date,
           kind: must(m.kind),
           time: m.meeting_time,
           format: m.format,
           proxyUrl: m.source_url,
+        };
+        return {
+          ...meeting,
           resultsUrl: m.results_source_url,
-          items: own.map(
-            (i): CompanyItem => ({
-              id: must(i.id),
-              number: must(i.number),
-              title: must(i.title),
-              type: must(i.type),
-              effect: i.effect,
-              status: must(i.status),
-              leadFiler: i.lead_filer,
-              representative: i.representative,
-              coFilers: i.co_filers,
-              boardRecommendation: i.board_recommendation,
-              hasPendingChange: i.has_pending_change ?? false,
-              correctionCount: countByItem.get(must(i.id)) ?? 0,
-              results: resultsByItem.get(must(i.id)) ?? [],
-            }),
-          ),
+          items: own.map((i) => {
+            const id = must(i.id);
+            return toItemPage(
+              i,
+              meeting,
+              own.length,
+              textsByItem.get(id) ?? [],
+              resultsByItem.get(id) ?? [],
+              correctionsByItem.get(id) ?? [],
+            );
+          }),
         };
       }),
     };
@@ -272,9 +329,8 @@ export function loadItem(
       .where("number", "=", number)
       .executeTakeFirst();
     if (!row) return null;
-    const { meeting_date: _date, ...item } = row;
-    const itemId = must(item.id);
-    const meetingId = must(item.meeting_id);
+    const itemId = must(row.id);
+    const meetingId = must(row.meeting_id);
     const [meeting, count, texts, results, corrections] = await Promise.all([
       db
         .selectFrom("published_meetings")
@@ -288,7 +344,7 @@ export function loadItem(
         .executeTakeFirstOrThrow(),
       db
         .selectFrom("published_item_texts")
-        .select(["kind", "body", "origin"])
+        .select(TEXT_COLUMNS)
         .where("ballot_item_id", "=", itemId)
         .orderBy("kind")
         .execute(),
@@ -301,17 +357,15 @@ export function loadItem(
         .execute(),
       db
         .selectFrom("public_corrections")
-        .select(["id", "field", "before", "after", "reason", "corrected_at"])
+        .select(CORRECTION_COLUMNS)
         .where("ballot_item_id", "=", itemId)
         .orderBy("corrected_at", "desc")
         .orderBy("id", "desc")
         .execute(),
     ]);
-    return {
-      ticker: must(item.ticker),
-      cik: must(item.cik),
-      companyName: displayName(must(item.company_name), must(item.ticker)),
-      meeting: {
+    return toItemPage(
+      row,
+      {
         id: must(meeting.id),
         date: meetingDate,
         kind: must(meeting.kind),
@@ -319,23 +373,11 @@ export function loadItem(
         format: meeting.format,
         proxyUrl: meeting.source_url,
       },
-      item,
-      itemCount: Number(count.n),
-      texts: texts.map((t) => ({
-        kind: must(t.kind),
-        body: t.body,
-        origin: t.origin,
-      })),
-      results: results.map(toVoteResult),
-      corrections: corrections.map((c) => ({
-        id: must(c.id),
-        field: must(c.field),
-        before: c.before,
-        after: c.after,
-        reason: must(c.reason),
-        correctedAt: must(c.corrected_at),
-      })),
-    };
+      Number(count.n),
+      texts,
+      results,
+      corrections,
+    );
   });
 }
 
