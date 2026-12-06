@@ -107,9 +107,11 @@ export function ExploreFilters({
     setActive(-1);
   }
 
+  // submit(), not requestSubmit(): it skips onSubmit, which would otherwise
+  // still see a suggestion highlighted before the click and add that instead.
   function searchTitles() {
     setOpen(false);
-    form.current?.requestSubmit();
+    form.current?.submit();
   }
 
   // A removed tag's button leaves the page, so focus moves to the search box.

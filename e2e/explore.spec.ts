@@ -439,6 +439,13 @@ test.describe("explore suggestions, JavaScript on", () => {
     await combo(page).fill("Costs");
     await options(page).last().click();
     await expect(page).toHaveURL(/q=Costs/);
+    // Even after arrowing to a suggestion, clicking the last option searches.
+    await page.goto("/explore");
+    await combo(page).fill("App");
+    await combo(page).press("ArrowDown");
+    await options(page).last().click();
+    await expect(page).toHaveURL(/q=App/);
+    await expect(page.locator(".tag-company")).toHaveCount(0);
   });
 
   test("Escape closes the list and keeps the text", async ({ page }) => {

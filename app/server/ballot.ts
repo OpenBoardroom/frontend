@@ -120,7 +120,9 @@ export type CorrectionRow = ItemCorrection & {
 
 const DATE = sql<string>`to_char(meeting_date, 'YYYY-MM-DD')`;
 // Item numbers are text ("10" sorts before "2"), so order by their digits first.
-const ITEM_ORDER = sql`nullif(regexp_replace(number, '\D', '', 'g'), '')::int`;
+// The doubled backslash reaches SQL as \D: Kysely uses the cooked string, so a
+// single one would arrive as the letter D and "4A" would fail the cast.
+export const ITEM_ORDER = sql`nullif(regexp_replace(number, '\\D', '', 'g'), '')::int`;
 
 /** A view column the view's definition never leaves null. */
 function must<T>(v: T | null | undefined): T {
