@@ -209,7 +209,7 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
   const items = async (f: Partial<ExploreFilters>) =>
     value(loadItems(db, { ...none, ...f }, T));
 
-  it("finds titles containing the text, newest meeting first", async () => {
+  it("finds titles with a word starting with the text, newest meeting first", async () => {
     const r = await items({ keywords: ["costs"] });
     expect(ids(r)).toEqual(["AAPL 5", "COST 4"]);
     expect(r.more).toBe(false);
@@ -229,6 +229,43 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     expect(
       ids(await items({ keywords: ["COSTS"], companies: ["COST"] })),
     ).toEqual(["COST 4"]);
+  });
+
+  it("matches only where a word starts", async () => {
+    // "Climate", "Related": inside words, so no longer found.
+    expect((await items({ keywords: ["limate"] })).rows).toEqual([]);
+    expect((await items({ keywords: ["elated"] })).rows).toEqual([]);
+    // "s and costs" starts inside "Risks".
+    expect((await items({ keywords: ["s and costs"] })).rows).toEqual([]);
+    expect(ids(await items({ keywords: ["costs of"] }))).toEqual(["COST 4"]);
+  });
+
+  it("treats a hyphen as a word break", async () => {
+    // "Advisory Vote on the Frequency of Say-on-Pay Votes"
+    const pay = ids(await items({ keywords: ["pay"] }));
+    expect(pay.length).toBeGreaterThan(0);
+    expect(ids(await items({ keywords: ["-pay"] }))).toEqual(pay);
+  });
+
+  it("treats regular-expression characters literally", async () => {
+    for (const k of [
+      "c.imate",
+      "clim.*",
+      "costs?",
+      "risks|china",
+      "[c]limate",
+      "^report",
+      "report$",
+      "\\mreport",
+      "(report)",
+      "re{1}port",
+    ]) {
+      expect((await items({ keywords: [k] })).rows, k).toEqual([]);
+    }
+  });
+
+  it("handles a 200-character keyword", async () => {
+    expect((await items({ keywords: ["r".repeat(200)] })).rows).toEqual([]);
   });
 
   it("searches wildcards literally", async () => {

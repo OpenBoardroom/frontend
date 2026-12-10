@@ -156,9 +156,17 @@ export function exactMatch(q: string, companies: Company[]): QueryMatch | null {
   return null;
 }
 
-/** A pattern for `ilike ... escape '\'` that finds the text anywhere, literally. */
-export function likePattern(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/**
+ * A Postgres regular expression for `title ~* ...` that finds the text,
+ * literally, where a word starts, so "ai" doesn't find "chair". In a Postgres
+ * regular expression a backslash before a character that isn't a letter or
+ * digit makes it literal, so escaping every such character leaves the reader
+ * no way to add a class, an escape or an option. Text that starts with a
+ * symbol can't start a word, so it matches anywhere instead of nowhere.
+ */
+export function titlePattern(text: string): string {
+  const literal = text.replace(/[^\p{L}\p{N}\s]/gu, (c) => `\\${c}`);
+  return /^[\p{L}\p{N}]/u.test(text) ? `\\m${literal}` : literal;
 }
 
 export type Suggestion =
