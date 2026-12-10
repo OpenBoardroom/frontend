@@ -1,6 +1,6 @@
 import { type Kysely, type Selectable, sql } from "kysely";
 import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
-import { likePattern } from "../lib/explore";
+import { titlePattern } from "../lib/explore";
 import { type DbResult, dbFromEnv, query } from "./db/client";
 import type {
   DB,
@@ -425,8 +425,8 @@ function statusSql(st: Status, today: string) {
 
 /**
  * Published proposals bounded by every filter: any of the companies, any of
- * the statuses, every keyword in the title (case-insensitive, wildcards
- * literal), and, for the Results filing type alone, a published result.
+ * the statuses, every keyword at the start of a word in the title
+ * (case-insensitive, every character literal), and, for the Results filing type alone, a published result.
  * Ordered by meeting date, newest first, then ticker and item number: nothing
  * about an item ranks it. `today` is New York's date (YYYY-MM-DD).
  */
@@ -440,7 +440,7 @@ export function loadItems(
       .selectFrom("published_ballot_items")
       .select(["ticker", "company_name", "number", "title", DATE.as("date")]);
     for (const k of f.keywords) {
-      q = q.where(sql<boolean>`title ilike ${likePattern(k)} escape '\\'`);
+      q = q.where(sql<boolean>`title ~* ${titlePattern(k)}`);
     }
     if (f.companies.length > 0) {
       q = q.where(sql<string>`upper(ticker)`, "in", f.companies.map(upper));

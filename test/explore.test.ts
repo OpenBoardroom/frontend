@@ -4,9 +4,9 @@ import {
   addMatch,
   exactMatch,
   exploreHref,
-  likePattern,
   parseExplore,
   suggestQuery,
+  titlePattern,
 } from "../app/lib/explore";
 import type { ExploreFilters } from "../app/server/ballot";
 
@@ -127,12 +127,26 @@ describe("exactMatch", () => {
   });
 });
 
-describe("likePattern", () => {
-  it("wraps the text for a contains match", () => {
-    expect(likePattern("clima")).toBe("%clima%");
+describe("titlePattern", () => {
+  it("anchors a keyword that starts with a letter or digit at a word start", () => {
+    expect(titlePattern("clima")).toBe("\\mclima");
+    expect(titlePattern("1b")).toBe("\\m1b");
+    expect(titlePattern("élec")).toBe("\\mélec");
   });
-  it("escapes the backslash and both wildcards", () => {
-    expect(likePattern("50%_a\\b")).toBe("%50\\%\\_a\\\\b%");
+  it("anchors only the first word of several", () => {
+    expect(titlePattern("climate risk")).toBe("\\mclimate risk");
+  });
+  it("escapes every character that isn't a letter, digit or space", () => {
+    expect(titlePattern("u.s.")).toBe("\\mu\\.s\\.");
+    expect(titlePattern("a\\b")).toBe("\\ma\\\\b");
+    expect(titlePattern("c*+?|^$")).toBe("\\mc\\*\\+\\?\\|\\^\\$");
+    expect(titlePattern("x([{")).toBe("\\mx\\(\\[\\{");
+    expect(titlePattern("50%_")).toBe("\\m50\\%\\_");
+  });
+  it("leaves a keyword that starts with a symbol unanchored", () => {
+    expect(titlePattern("-pay")).toBe("\\-pay");
+    expect(titlePattern("(a)")).toBe("\\(a\\)");
+    expect(titlePattern("_x")).toBe("\\_x");
   });
 });
 
