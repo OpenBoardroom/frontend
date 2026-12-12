@@ -6,7 +6,7 @@
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/app/server/db/schema.ts"
-INCLUDE='public.{published_*,public_corrections}'
+INCLUDE='public.{published_*,public_corrections,reader_reports}'
 
 if [ -z "${DATABASE_URL:-}" ]; then
   PORT=55433

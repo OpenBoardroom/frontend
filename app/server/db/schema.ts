@@ -5,6 +5,11 @@
 
 import type { ColumnType } from "kysely";
 
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
+
 export type Int8 = ColumnType<
   string,
   bigint | number | string,
@@ -174,6 +179,19 @@ export interface PublishedVoteResults {
   votes_withheld: Int8 | null;
 }
 
+export interface ReaderReports {
+  ballot_item_id: Int8;
+  body: string;
+  id: Generated<Int8>;
+  note: string | null;
+  part: string;
+  received_at: Generated<Timestamp>;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  source_url: string | null;
+  status: Generated<string>;
+}
+
 export interface DB {
   public_corrections: PublicCorrections;
   published_ballot_items: PublishedBallotItems;
@@ -184,4 +202,5 @@ export interface DB {
   published_item_texts: PublishedItemTexts;
   published_meetings: PublishedMeetings;
   published_vote_results: PublishedVoteResults;
+  reader_reports: ReaderReports;
 }

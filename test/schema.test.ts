@@ -14,14 +14,16 @@ describe("vendored backend schema", () => {
 });
 
 describe("generated types", () => {
-  it("cover only the public views", () => {
+  it("cover only the public views and the report table", () => {
     // Keys of the generated `DB` interface, e.g. `  published_ballot_items: PublishedBallotItems;`.
     const db = generated.slice(generated.indexOf("export interface DB {"));
     const keys = [...db.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) {
       expect(
-        key === "public_corrections" || key?.startsWith("published_"),
+        key === "public_corrections" ||
+          key === "reader_reports" ||
+          key?.startsWith("published_"),
       ).toBe(true);
     }
   });
