@@ -52,6 +52,12 @@ const t = (kind: string, body: string | null): ItemText => ({
   reviewStatus: "approved",
 });
 
+const withStatus = (
+  kind: string,
+  body: string,
+  reviewStatus: string,
+): ItemText => ({ kind, body, origin: "model", reviewStatus });
+
 const discussion = (type: string, texts: ItemText[]) =>
   html(
     createElement(ItemDiscussion, {
@@ -82,6 +88,33 @@ describe("ItemDiscussion", () => {
     expect(out.indexOf("BOARD-TEXT")).toBeGreaterThan(board);
     expect(out.indexOf("In brief:")).toBeLessThan(out.indexOf('class="sides"'));
     expect(out).not.toContain("argues</p>");
+  });
+
+  it("labels each text with its own status on a mixed page", () => {
+    const out = discussion("shareholder", [
+      withStatus("summary", "SUMMARY", "approved"),
+      withStatus("proponent_argument", "PROPONENT-TEXT", "pending"),
+      withStatus("board_argument", "BOARD-TEXT", "pending"),
+    ]);
+    const checked = "Drafted with AI from the proxy and checked by a person";
+    const pending =
+      "Drafted with AI from the proxy · not yet checked by a person";
+    // The label comes right after its text, before the next text begins.
+    const between = (from: string, to: string) =>
+      out.slice(out.indexOf(from), out.indexOf(to));
+    expect(between("SUMMARY", "PROPONENT-TEXT")).toContain(checked);
+    expect(between("SUMMARY", "PROPONENT-TEXT")).not.toContain(pending);
+    const proponent = between("PROPONENT-TEXT", 'class="side-by">Board<');
+    const board = out.slice(out.indexOf("BOARD-TEXT"));
+    expect(proponent).toContain(pending);
+    expect(board).toContain(pending);
+    // Same element and class on both sides.
+    const labelTag = (part: string) =>
+      /<p class="([^"]*)">Drafted with AI/.exec(part)?.[1];
+    expect(labelTag(proponent)).toBeDefined();
+    expect(labelTag(proponent)).toBe(labelTag(board));
+    expect(out.split(pending)).toHaveLength(3);
+    expect(out.split(checked)).toHaveLength(2);
   });
 
   it("says the board posted no comment when its approved text is empty", () => {

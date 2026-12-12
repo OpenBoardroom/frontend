@@ -113,7 +113,7 @@ insert into nominees (id, ballot_item_id, name, "position") overriding system va
 
 -- Item 4 has all three texts (model), plus a pending revision that must not hide the
 -- approved summary. Item 2 has a reviewer summary and a pending board argument (a
--- management item never shows arguments). Item 10 has a pending argument on each side.
+-- management item never shows arguments). Item 10 mixes an approved summary with a pending argument on each side.
 -- Apple item 5 has none.
 insert into item_texts (ballot_item_id, kind, version, body, origin, extraction_run_id, review_status) values
   (4, 'summary', 1, 'Shareholders are asked to vote on a shareholder proposal requesting that the Board evaluate and report on financial risks and costs associated with the Company''s climate commitments.', 'model', 1, 'approved'),
@@ -123,6 +123,7 @@ insert into item_texts (ballot_item_id, kind, version, body, origin, extraction_
   (2, 'summary', 2, 'Shareholders are asked to ratify the Board''s selection of the independent registered public accounting firm.', 'reviewer', null, 'approved'),
   (4, 'summary', 2, 'Pending revision hidden behind the approved text.', 'model', 1, 'pending'),
   (2, 'board_argument', 1, 'Not yet checked: shown with its status.', 'model', 1, 'pending'),
+  (10, 'summary', 1, 'Approved summary beside pending arguments.', 'model', 3, 'approved'),
   (10, 'proponent_argument', 1, 'Pending proponent text, shown with its status.', 'model', 3, 'pending'),
   (10, 'board_argument', 1, 'Pending board text, shown with its status.', 'model', 3, 'pending');
 
