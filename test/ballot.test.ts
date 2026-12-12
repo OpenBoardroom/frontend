@@ -187,6 +187,29 @@ describe("discussionFor", () => {
       text: { body: "B", originNote: pending },
     });
   });
+  test.each([
+    ["proponent_argument", "proponent"],
+    ["board_argument", "board"],
+  ] as const)("an empty %s says no comment only when approved", (kind, who) => {
+    const approved = discussionFor("shareholder", [
+      t(kind, null, "model", "approved"),
+    ]);
+    expect(approved[who]).toEqual({ state: "none" });
+    const pending = discussionFor("shareholder", [
+      t(kind, null, "model", "pending"),
+    ]);
+    expect(pending[who]).toEqual({ state: "pending" });
+    expect(pending.showSides).toBe(false);
+    expect(pending.pendingNote).not.toBeNull();
+  });
+  test("an empty pending side doesn't hide the other side's text", () => {
+    const d = discussionFor("shareholder", [
+      t("proponent_argument", "P", "model", "pending"),
+      t("board_argument", "", "model", "pending"),
+    ]);
+    expect(d.board).toEqual({ state: "pending" });
+    expect(d.proponent?.state).toBe("text");
+  });
   test("a reviewer summary says so", () => {
     expect(
       discussionFor("management", [t("summary", "S", "reviewer")]).summary

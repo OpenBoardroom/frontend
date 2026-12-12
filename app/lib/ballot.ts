@@ -137,7 +137,12 @@ export function discussionFor(
     const t = find(kind);
     if (!t) return { state: "pending" };
     const body = text(t);
-    return body ? { state: "text", text: body } : { state: "none" };
+    if (body) return { state: "text", text: body };
+    // An empty text is "no comment" only once a person has checked it; an
+    // unchecked model judgment that nothing was said isn't shown as fact.
+    return t.reviewStatus === "approved"
+      ? { state: "none" }
+      : { state: "pending" };
   };
   const management = type === "management";
   const s = find("summary");
