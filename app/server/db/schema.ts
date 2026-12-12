@@ -130,6 +130,7 @@ export interface PublishedItemTexts {
   body: string | null;
   kind: string | null;
   origin: string | null;
+  review_status: string | null;
   version: number | null;
 }
 

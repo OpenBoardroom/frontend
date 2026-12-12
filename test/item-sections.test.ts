@@ -49,6 +49,7 @@ const t = (kind: string, body: string | null): ItemText => ({
   kind,
   body,
   origin: "model",
+  reviewStatus: "approved",
 });
 
 const discussion = (type: string, texts: ItemText[]) =>

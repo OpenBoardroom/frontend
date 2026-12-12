@@ -15,7 +15,7 @@ if [ -z "${DATABASE_URL:-}" ]; then
   until docker exec "$CONTAINER" pg_isready -q -U postgres; do sleep 1; done
   sleep 1
   docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres \
-    -c "create role pipeline_rw; create role web_ro; create role backup_ro;"
+    -c "create role pipeline_rw; create role web_ro; create role backup_ro; create role web_report;"
   docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres < "$ROOT/db/schema.sql"
   DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$PORT/postgres"
 fi

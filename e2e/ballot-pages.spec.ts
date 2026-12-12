@@ -123,6 +123,37 @@ for (const js of [true, false]) {
       );
     });
 
+    test("a pending text shows with its status, the same on both sides", async ({
+      page,
+    }) => {
+      await page.goto("/company/BRK-B/2026-05-02/4");
+      const d = discussion(page);
+      await expect(
+        d.getByText("Pending proponent text, shown with its status."),
+      ).toBeVisible();
+      await expect(
+        d.getByText("Pending board text, shown with its status."),
+      ).toBeVisible();
+      await expect(
+        d.getByText(
+          "Drafted with AI from the proxy · not yet checked by a person",
+        ),
+      ).toHaveCount(1);
+      await expect(d.getByText("checked by a person")).toHaveCount(1);
+    });
+
+    test("an approved text keeps the checked label, and a pending revision is hidden", async ({
+      page,
+    }) => {
+      await page.goto("/company/COST/2026-01-15/4");
+      const d = discussion(page);
+      await expect(
+        d.getByText("Drafted with AI from the proxy and checked by a person"),
+      ).toBeVisible();
+      await expect(d.getByText("not yet checked")).toHaveCount(0);
+      await expect(page.getByText("Pending revision hidden")).toHaveCount(0);
+    });
+
     test("a management item shows the summary only", async ({ page }) => {
       await page.goto("/company/COST/2026-01-15/2");
       const d = discussion(page);
@@ -131,7 +162,7 @@ for (const js of [true, false]) {
       ).toBeVisible();
       await expect(d.getByText("Written by a reviewer")).toBeVisible();
       await expect(d.getByText("Proponents", { exact: true })).toHaveCount(0);
-      await expect(d.getByText("Pending text")).toHaveCount(0);
+      await expect(d.getByText("Not yet checked")).toHaveCount(0);
       await expect(page.getByText("Management proposal")).toBeVisible();
     });
 

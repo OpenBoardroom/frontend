@@ -111,15 +111,20 @@ insert into nominees (id, ballot_item_id, name, "position") overriding system va
   (5, 7, 'Fixture Director Two', 2),
   (6, 12, 'Fixture Director Three', 1);
 
--- Item 4 has all three texts (model). Item 2 has a reviewer summary. Apple item 5
--- has none. The unapproved row checks the view's filter.
+-- Item 4 has all three texts (model), plus a pending revision that must not hide the
+-- approved summary. Item 2 has a reviewer summary and a pending board argument (a
+-- management item never shows arguments). Item 10 has a pending argument on each side.
+-- Apple item 5 has none.
 insert into item_texts (ballot_item_id, kind, version, body, origin, extraction_run_id, review_status) values
   (4, 'summary', 1, 'Shareholders are asked to vote on a shareholder proposal requesting that the Board evaluate and report on financial risks and costs associated with the Company''s climate commitments.', 'model', 1, 'approved'),
   (4, 'proponent_argument', 1, 'The proponent argues that the Company has committed to emissions targets under its Climate Action Plan, including a 39% reduction by 2030 and 100% clean energy by 2035, without disclosing how much it spends or the return on those investments; that this absence of financial metrics could expose the Company to greenwashing enforcement, citing SEC penalties against other firms; and that differing views on climate change and net zero policy make cost information more important for shareholders.', 'model', 1, 'approved'),
   (4, 'board_argument', 1, 'The board argues that the Company already discloses multiple factors relating to its Climate Action Plan and has stated that incremental spending has been immaterial to financial results; that the plan supports supply chain resiliency, brand, and customer loyalty and is not a net zero commitment for all emissions; that some climate initiatives are required by business and legal conditions; and that a similar proposal from the same proponent received 1.94% of votes cast two years ago.', 'model', 1, 'approved'),
   (2, 'summary', 1, 'Model draft, superseded.', 'model', 1, 'approved'),
   (2, 'summary', 2, 'Shareholders are asked to ratify the Board''s selection of the independent registered public accounting firm.', 'reviewer', null, 'approved'),
-  (2, 'board_argument', 1, 'Pending text that must not be published.', 'model', 1, 'pending');
+  (4, 'summary', 2, 'Pending revision hidden behind the approved text.', 'model', 1, 'pending'),
+  (2, 'board_argument', 1, 'Not yet checked: shown with its status.', 'model', 1, 'pending'),
+  (10, 'proponent_argument', 1, 'Pending proponent text, shown with its status.', 'model', 3, 'pending'),
+  (10, 'board_argument', 1, 'Pending board text, shown with its status.', 'model', 3, 'pending');
 
 -- Results. Costco item 4 (real, from the 8-K); Apple's director results from the
 -- 8-K (Gorsky's outcome is null) and item 5 from the 8-K/A; BRK-B from its only

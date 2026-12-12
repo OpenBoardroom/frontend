@@ -1,5 +1,10 @@
 import { type Kysely, type Selectable, sql } from "kysely";
-import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
+import {
+  displayName,
+  filingLabel,
+  type ItemText,
+  type VoteResult,
+} from "../lib/ballot";
 import { titlePattern } from "../lib/explore";
 import { type DbResult, dbFromEnv, query } from "./db/client";
 import type {
@@ -102,7 +107,7 @@ export type ItemPage = {
   item: ItemFields;
   /** How many items the meeting has, for "Item 4 of 4". */
   itemCount: number;
-  texts: { kind: string; body: string | null; origin: string | null }[];
+  texts: ItemText[];
   results: VoteResult[];
   corrections: ItemCorrection[];
 };
@@ -157,7 +162,7 @@ const upper = (s: string) => s.toUpperCase();
 
 type TextRow = Pick<
   Selectable<PublishedItemTexts>,
-  "ballot_item_id" | "kind" | "body" | "origin"
+  "ballot_item_id" | "kind" | "body" | "origin" | "review_status"
 >;
 type CorrectionDbRow = Pick<
   Selectable<PublicCorrections>,
@@ -170,7 +175,13 @@ type CorrectionDbRow = Pick<
   | "corrected_at"
 >;
 
-const TEXT_COLUMNS = ["ballot_item_id", "kind", "body", "origin"] as const;
+const TEXT_COLUMNS = [
+  "ballot_item_id",
+  "kind",
+  "body",
+  "origin",
+  "review_status",
+] as const;
 const CORRECTION_COLUMNS = [
   "ballot_item_id",
   "id",
@@ -202,6 +213,7 @@ function toItemPage(
       kind: must(t.kind),
       body: t.body,
       origin: t.origin,
+      reviewStatus: must(t.review_status),
     })),
     results: results.map(toVoteResult),
     corrections: corrections.map((c) => ({
