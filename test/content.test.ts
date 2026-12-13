@@ -84,7 +84,7 @@ describe("ABOUT", () => {
 
   test("the tense edits keep the rest of each sentence intact", () => {
     expect(ABOUT_TEXT).toContain(
-      "An AI model will draft these summaries from the filing, and a person will review each one before it's published.",
+      "An AI model will draft these summaries from the filing. Each is published with a label that says whether a person has checked it yet.",
     );
     expect(ABOUT_TEXT).toContain(
       "Our summary prompts, style rules, and a log of every correction will be public, so anyone can check that we keep that promise.",
@@ -92,6 +92,13 @@ describe("ABOUT", () => {
     expect(ABOUT_TEXT).toContain(
       "every change to something we've published will be logged publicly, with what changed and why.",
     );
+  });
+
+  test("says how reader reports are used", () => {
+    expect(ABOUT_TEXT).toContain(
+      "Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the correction log.",
+    );
+    expect(ABOUT_TEXT).not.toContain("before it's published");
   });
 
   test("every URL is https", () => {
