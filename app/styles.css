@@ -1010,3 +1010,62 @@ main {
 .explore-list a {
   overflow-wrap: anywhere;
 }
+
+.report {
+  margin-top: 24px;
+}
+
+.report-toggle {
+  cursor: pointer;
+  color: var(--ob-link);
+  text-decoration: underline;
+}
+
+.report-form {
+  margin-top: 12px;
+  max-width: 40rem;
+}
+
+.report-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.report-field,
+.report-button {
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid var(--ob-border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ob-text);
+  background: var(--ob-page);
+}
+
+.report-field {
+  width: 100%;
+}
+
+.report-button {
+  background: var(--ob-surface-alt);
+  cursor: pointer;
+}
+
+.report-field[aria-invalid="true"] {
+  border-color: var(--ob-link);
+}
+
+.report-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--ob-link);
+  font-weight: 600;
+}
+
+.report-toggle:focus-visible,
+.report-field:focus-visible,
+.report-button:focus-visible {
+  outline: 2px solid var(--ob-link);
+  outline-offset: 2px;
+}
