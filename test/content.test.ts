@@ -90,7 +90,7 @@ describe("ABOUT", () => {
       "Our summary prompts, style rules, and a log of every correction will be public, so anyone can check that we keep that promise.",
     );
     expect(ABOUT_TEXT).toContain(
-      "every change to something we've published will be logged publicly, with what changed and why.",
+      "every change to a text a person has checked will be logged publicly, with what changed and why.",
     );
   });
 

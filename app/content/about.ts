@@ -195,7 +195,7 @@ export const ABOUT: {
             ],
             [
               strong("Corrections:"),
-              " every change to something we've published will be logged publicly, with what changed and why. Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the correction log.",
+              " every change to a text a person has checked will be logged publicly, with what changed and why. Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the correction log.",
             ],
           ],
         },
