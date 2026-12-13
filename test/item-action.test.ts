@@ -22,7 +22,7 @@ vi.mock("../app/server/reports", async (importOriginal) => {
   };
 });
 
-const { action } = await import("../app/routes/item");
+const { action, headers } = await import("../app/routes/item");
 
 type Result = {
   data: Record<string, unknown>;
@@ -177,5 +177,28 @@ describe("item report action", () => {
       "report",
       "ro",
     ]);
+  });
+});
+
+describe("item route headers()", () => {
+  const args = (loaderHeaders: Headers, actionHeaders: Headers) =>
+    ({ loaderHeaders, actionHeaders }) as never;
+
+  it("sends the action's no-store when the action ran", () => {
+    // On an action request the loader doesn't run, so loaderHeaders is empty.
+    const out = headers(
+      args(new Headers(), new Headers({ "Cache-Control": "no-store" })),
+    );
+    expect(new Headers(out).get("Cache-Control")).toBe("no-store");
+  });
+
+  it("still sends the loader's headers for a page view", () => {
+    const out = headers(
+      args(
+        new Headers({ "Cache-Control": "public, max-age=60" }),
+        new Headers(),
+      ),
+    );
+    expect(new Headers(out).get("Cache-Control")).toBe("public, max-age=60");
   });
 });

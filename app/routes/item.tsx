@@ -129,8 +129,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 }
 
-export function headers({ loaderHeaders }: Route.HeadersArgs) {
-  return loaderHeaders;
+// On an action request the loader doesn't run, so loaderHeaders is empty: the
+// action's own headers (no-store) must be what goes out.
+export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
+  return actionHeaders.has("Cache-Control") ? actionHeaders : loaderHeaders;
 }
 
 export function meta({ data, params }: Route.MetaArgs) {

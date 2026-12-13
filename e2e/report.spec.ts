@@ -87,3 +87,21 @@ test.describe("JavaScript off", () => {
     await expect(page.getByRole("textbox")).toHaveCount(0);
   });
 });
+
+test("a refused report is sent no-store over the wire", async ({ request }) => {
+  // A same-site document POST with no fields: validation refuses it (400).
+  const response = await request.post(ITEM, {
+    headers: { Origin: "http://localhost:8787" },
+    form: { part: "summary", body: "short" },
+  });
+  expect(response.status()).toBe(400);
+  expect(response.headers()["cache-control"]).toBe("no-store");
+
+  // The same through single fetch, as the enhanced form posts it.
+  const single = await request.post(`${ITEM}.data`, {
+    headers: { Origin: "http://localhost:8787" },
+    form: { part: "summary", body: "short" },
+  });
+  expect(single.status()).toBe(400);
+  expect(single.headers()["cache-control"]).toBe("no-store");
+});
