@@ -40,8 +40,11 @@
   "main": "./workers/app.ts",
   "workers_dev": true,
   "preview_urls": true,
+  // Invocation logs would keep each request's headers (cf-connecting-ip) beside
+  // its time, which could identify a report's sender. Console logs stay.
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
   },
   // Worker runs before static assets so redirect hosts 301 every path.
   "assets": { "binding": "ASSETS", "run_worker_first": true },

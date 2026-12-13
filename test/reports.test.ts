@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DB } from "../app/server/db/schema";
 import {
   parseReport,
+  type ReportDB,
   type ReportInput,
   submitReport,
   turnstileVerifier,
@@ -126,7 +127,7 @@ function fakes(opts: {
   const values = vi.fn(() => ({ execute: insertExecute }));
   const reportDb = {
     insertInto: vi.fn(() => ({ values })),
-  } as unknown as Kysely<DB>;
+  } as unknown as Kysely<ReportDB>;
   const readDb = {
     selectFrom: () => ({
       select: () => ({

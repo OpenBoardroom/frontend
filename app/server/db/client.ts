@@ -24,13 +24,13 @@ export const DEFAULT_TIMEOUT_MS = 3000;
  * Hyperdrive pools connections itself, so prepared statements and type
  * fetching are off (verify against the current Hyperdrive docs).
  */
-export function createDb(connectionString: string): Kysely<DB> {
+export function createDb<D = DB>(connectionString: string): Kysely<D> {
   const sql = postgres(connectionString, {
     max: 5,
     fetch_types: false,
     prepare: false,
   });
-  return new Kysely<DB>({ dialect: new PostgresJSDialect({ postgres: sql }) });
+  return new Kysely<D>({ dialect: new PostgresJSDialect({ postgres: sql }) });
 }
 
 /** The client for this Worker's Hyperdrive binding (read-only, as `web_ro`). */

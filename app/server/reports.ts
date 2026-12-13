@@ -1,6 +1,15 @@
 import type { Kysely } from "kysely";
 import { DatabaseTimeout, DEFAULT_TIMEOUT_MS, query } from "./db/client";
+import type { ReportDB as GeneratedReportDB } from "./db/report-schema";
 import type { DB } from "./db/schema";
+
+/** web_report may insert these four columns and nothing else, and cannot select. */
+export type ReportDB = {
+  reader_reports: Pick<
+    GeneratedReportDB["reader_reports"],
+    "ballot_item_id" | "part" | "body" | "source_url"
+  >;
+};
 
 // Reader reports: validation, the Turnstile check, and the insert. Nothing here
 // logs or stores the client key or the reader's text.
@@ -85,7 +94,7 @@ export type ReportOutcome =
 
 export type ReportDeps = {
   readDb: Kysely<DB>;
-  reportDb: Kysely<DB>;
+  reportDb: Kysely<ReportDB>;
   limiter: { limit(o: { key: string }): Promise<{ success: boolean }> };
   verify: (token: string) => Promise<boolean>;
 };

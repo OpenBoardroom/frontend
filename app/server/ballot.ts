@@ -23,15 +23,18 @@ import type {
  * (`waitUntil`), whether the read answered, failed, or timed out, so a hung
  * read doesn't keep its connection (as `healthz` does).
  */
-export async function withDb<T>(
+export async function withDb<T, D = DB>(
   cf: {
     env: { HYPERDRIVE: { connectionString: string } };
     ctx: { waitUntil: (promise: Promise<unknown>) => void };
   },
-  run: (db: Kysely<DB>) => Promise<T>,
+  run: (db: Kysely<D>) => Promise<T>,
+  // The default suits only the read client (D = DB); other clients pass their own.
   makeDb: (env: {
     HYPERDRIVE: { connectionString: string };
-  }) => Kysely<DB> = dbFromEnv,
+  }) => Kysely<D> = dbFromEnv as unknown as (env: {
+    HYPERDRIVE: { connectionString: string };
+  }) => Kysely<D>,
 ): Promise<T> {
   const db = makeDb(cf.env);
   try {

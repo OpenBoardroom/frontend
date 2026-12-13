@@ -8,6 +8,10 @@ const config = JSON.parse(raw.replace(/^\s*\/\/.*$/gm, "")) as {
     id: string;
     localConnectionString: string;
   }[];
+  observability?: {
+    enabled?: boolean;
+    logs?: { enabled?: boolean; invocation_logs?: boolean };
+  };
 };
 
 describe("Hyperdrive binding", () => {
@@ -25,5 +29,16 @@ describe("Hyperdrive binding", () => {
     expect(local.username).toBe("web_ro");
     expect(local.hostname).toBe("127.0.0.1");
     expect(local.pathname).toBe("/openboardroom");
+  });
+});
+
+describe("Workers observability", () => {
+  it("keeps console logs but drops invocation logs", () => {
+    // Invocation logs record request headers, including cf-connecting-ip, next
+    // to the time of each report POST. That would let a reader's IP be joined
+    // to reader_reports.received_at (spec: reports are anonymous).
+    expect(config.observability?.enabled).toBe(true);
+    expect(config.observability?.logs?.enabled).toBe(true);
+    expect(config.observability?.logs?.invocation_logs).toBe(false);
   });
 });

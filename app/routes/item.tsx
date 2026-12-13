@@ -1,3 +1,4 @@
+import type { Kysely } from "kysely";
 import { data, Link, redirect, useSearchParams } from "react-router";
 import { CorrectionEntry } from "~/components/CorrectionEntry";
 import { ItemCard } from "~/components/ItemCard";
@@ -7,7 +8,13 @@ import { formatDate, kindLabel, newYorkToday } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
 import { loadItem, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
-import { parseReport, submitReport, turnstileVerifier } from "~/server/reports";
+import { createDb } from "~/server/db/client";
+import {
+  parseReport,
+  type ReportDB,
+  submitReport,
+  turnstileVerifier,
+} from "~/server/reports";
 import type { Route } from "./+types/item";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
@@ -71,7 +78,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const outcome = await withDb(cf, (readDb) =>
     withDb(
       { ...cf, env: { HYPERDRIVE: cf.env.HYPERDRIVE_REPORT } },
-      async (reportDb) => {
+      async (reportDb: Kysely<ReportDB>) => {
         const found = await loadItem(
           readDb,
           params.ticker,
@@ -93,6 +100,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           request.headers.get("CF-Connecting-IP") ?? "unknown",
         );
       },
+      (env) => createDb<ReportDB>(env.HYPERDRIVE.connectionString),
     ),
   );
 
