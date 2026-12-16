@@ -32,6 +32,24 @@ describe("Hyperdrive binding", () => {
   });
 });
 
+describe("Report Hyperdrive binding", () => {
+  const report = (config.hyperdrive ?? []).find(
+    (h) => h.binding === "HYPERDRIVE_REPORT",
+  );
+
+  it("binds HYPERDRIVE_REPORT to the config Pulumi created", () => {
+    // infrastructure's `report_hyperdrive_id` output (infrastructure PR #6).
+    expect(report?.id).toBe("37d3b69519fa4575b953886115777faf");
+  });
+
+  it("connects locally only to the Compose database, as web_report", () => {
+    const local = new URL(report?.localConnectionString ?? "");
+    expect(local.username).toBe("web_report");
+    expect(local.hostname).toBe("127.0.0.1");
+    expect(local.pathname).toBe("/openboardroom");
+  });
+});
+
 describe("Workers observability", () => {
   it("keeps console logs but drops invocation logs", () => {
     // Invocation logs record request headers, including cf-connecting-ip, next

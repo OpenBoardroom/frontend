@@ -17,8 +17,8 @@
     // Hyperdrive config from the read-only one.
     {
       "binding": "HYPERDRIVE_REPORT",
-      // PLACEHOLDER: replace with infrastructure's report_hyperdrive_id before merge.
-      "id": "00000000000000000000000000000000",
+      // infrastructure's `report_hyperdrive_id` output (infrastructure PR #6).
+      "id": "37d3b69519fa4575b953886115777faf",
       "localConnectionString": "postgres://web_report:web_report_local@127.0.0.1:5432/openboardroom?sslmode=disable"
     }
   ],
