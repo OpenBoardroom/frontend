@@ -83,7 +83,7 @@ const PROXY_HOLDERS_NOTE =
 export const EXAMPLE_NOTES: { arguments: string[]; community: string[] } = {
   arguments: [
     "Each argument is attributed to whoever makes it, side by side at similar length. Never OpenBoardroom's own view.",
-    "An AI model will draft these summaries from the filing; a person will review each one before it's published.",
+    "An AI model will draft these summaries from the filing. Each is published with its status, and a person will check it.",
   ],
   community: [
     "Coming later. Example content, not real users.",
@@ -363,6 +363,6 @@ export const EXAMPLES_FINE_PRINT: string[] = [
   "Examples were chosen to show different kinds of proposals; they aren't recommendations.",
   "Styling and layout are illustrative; UX is still in development.",
   "Coming later: how the funds you own voted on each item.",
-  "These example summaries were written by hand from the filings. On the live site, an AI model will draft them and a person will review each one.",
+  "These example summaries were written by hand from the filings. On the live site, an AI model will draft them, each will be published with its status, and a person will check it.",
   "Example content, not real users.",
 ];

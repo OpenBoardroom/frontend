@@ -103,10 +103,16 @@ describe("resultLine", () => {
 });
 
 describe("discussionFor", () => {
-  const t = (kind: string, body: string | null, origin = "model") => ({
+  const t = (
+    kind: string,
+    body: string | null,
+    origin = "model",
+    reviewStatus = "approved",
+  ) => ({
     kind,
     body,
     origin,
+    reviewStatus,
   });
   const MODEL = "Drafted with AI from the proxy and checked by a person";
   test("shareholder with all texts", () => {
@@ -152,6 +158,57 @@ describe("discussionFor", () => {
     expect(discussionFor("management", []).pendingNote).toBe(
       "The summary is being reviewed and will appear here. Until then, read the item in the proxy statement",
     );
+  });
+  test("labels follow origin and review status", () => {
+    const note = (origin: string, status: string) =>
+      discussionFor("management", [t("summary", "S", origin, status)]).summary
+        ?.originNote;
+    expect(note("model", "pending")).toBe(
+      "Drafted with AI from the proxy · not yet checked by a person",
+    );
+    expect(note("model", "approved")).toBe(
+      "Drafted with AI from the proxy and checked by a person",
+    );
+    expect(note("reviewer", "approved")).toBe("Written by a reviewer");
+  });
+  test("both sides get the same label when pending", () => {
+    const d = discussionFor("shareholder", [
+      t("proponent_argument", "P", "model", "pending"),
+      t("board_argument", "B", "model", "pending"),
+    ]);
+    const pending =
+      "Drafted with AI from the proxy · not yet checked by a person";
+    expect(d.proponent).toEqual({
+      state: "text",
+      text: { body: "P", originNote: pending },
+    });
+    expect(d.board).toEqual({
+      state: "text",
+      text: { body: "B", originNote: pending },
+    });
+  });
+  test.each([
+    ["proponent_argument", "proponent"],
+    ["board_argument", "board"],
+  ] as const)("an empty %s says no comment only when approved", (kind, who) => {
+    const approved = discussionFor("shareholder", [
+      t(kind, null, "model", "approved"),
+    ]);
+    expect(approved[who]).toEqual({ state: "none" });
+    const pending = discussionFor("shareholder", [
+      t(kind, null, "model", "pending"),
+    ]);
+    expect(pending[who]).toEqual({ state: "pending" });
+    expect(pending.showSides).toBe(false);
+    expect(pending.pendingNote).not.toBeNull();
+  });
+  test("an empty pending side doesn't hide the other side's text", () => {
+    const d = discussionFor("shareholder", [
+      t("proponent_argument", "P", "model", "pending"),
+      t("board_argument", "", "model", "pending"),
+    ]);
+    expect(d.board).toEqual({ state: "pending" });
+    expect(d.proponent?.state).toBe("text");
   });
   test("a reviewer summary says so", () => {
     expect(

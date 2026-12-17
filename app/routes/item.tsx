@@ -1,11 +1,20 @@
-import { data, Link } from "react-router";
+import type { Kysely } from "kysely";
+import { data, Link, redirect, useSearchParams } from "react-router";
 import { CorrectionEntry } from "~/components/CorrectionEntry";
 import { ItemCard } from "~/components/ItemCard";
+import { ReportForm } from "~/components/ReportForm";
 import { Unavailable } from "~/components/Unavailable";
 import { formatDate, kindLabel, newYorkToday } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
 import { loadItem, pageHeaders, withDb } from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
+import { createDb } from "~/server/db/client";
+import {
+  parseReport,
+  type ReportDB,
+  submitReport,
+  turnstileVerifier,
+} from "~/server/reports";
 import type { Route } from "./+types/item";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
@@ -14,19 +23,124 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   );
   if (!result.ok) {
     return data(
-      { page: null, today: "" },
+      { page: null, today: "", siteKey: "" },
       { status: 503, headers: pageHeaders(false) },
     );
   }
   if (!result.value) throw data(null, { status: 404 });
   return data(
-    { page: result.value, today: newYorkToday() },
+    {
+      page: result.value,
+      today: newYorkToday(),
+      siteKey: context.get(cloudflareContext).env.TURNSTILE_SITE_KEY,
+    },
     { headers: pageHeaders(true) },
   );
 }
 
-export function headers({ loaderHeaders }: Route.HeadersArgs) {
-  return loaderHeaders;
+const NO_STORE = { "Cache-Control": "no-store" };
+const FLOOD_COPY =
+  "We can't take more reports right now. Please try again later.";
+
+type ReportValues = { part: string; body: string; source: string };
+
+function refuse(
+  status: number,
+  values: ReportValues,
+  extra: { message?: string; errors?: Record<string, string> },
+) {
+  return data({ ...extra, values }, { status, headers: NO_STORE });
+}
+
+/**
+ * A reader's report on this item. Same-site Origin first; then the item's id is
+ * resolved here from the URL (never from the form), fields are validated, and
+ * `submitReport` applies the rate limit, Turnstile, the published check and the
+ * insert. Both database clients close after the response. The client's address
+ * and the report text are never logged.
+ */
+export async function action({ request, params, context }: Route.ActionArgs) {
+  const cf = context.get(cloudflareContext);
+  if (request.headers.get("Origin") !== new URL(request.url).origin) {
+    return data(null, { status: 403, headers: NO_STORE });
+  }
+  const form = await request.formData();
+  const field = (name: string) => {
+    const v = form.get(name);
+    return typeof v === "string" ? v : "";
+  };
+  const values = {
+    part: field("part"),
+    body: field("body"),
+    source: field("source"),
+  };
+
+  const outcome = await withDb(cf, (readDb) =>
+    withDb(
+      { ...cf, env: { HYPERDRIVE: cf.env.HYPERDRIVE_REPORT } },
+      async (reportDb: Kysely<ReportDB>) => {
+        const found = await loadItem(
+          readDb,
+          params.ticker,
+          params.meetingDate,
+          params.number,
+        );
+        if (!found.ok) return "unavailable" as const;
+        if (!found.value) return "not_found" as const;
+        const parsed = parseReport(form, Number(found.value.item.id));
+        if (!parsed.ok) return parsed;
+        return submitReport(
+          {
+            readDb,
+            reportDb,
+            limiter: cf.env.REPORT_LIMITER,
+            verify: turnstileVerifier(cf.env.TURNSTILE_SECRET_KEY),
+          },
+          parsed.value,
+          request.headers.get("CF-Connecting-IP") ?? "unknown",
+        );
+      },
+      (env) => createDb<ReportDB>(env.HYPERDRIVE.connectionString),
+    ),
+  );
+
+  if (typeof outcome === "object") {
+    return refuse(400, values, { errors: outcome.errors });
+  }
+  switch (outcome) {
+    case "sent": {
+      const { ticker, meetingDate, number } = params;
+      return redirect(
+        `/company/${ticker}/${meetingDate}/${number}?reported=1`,
+        { status: 303, headers: NO_STORE },
+      );
+    }
+    case "rate_limited":
+      return refuse(429, values, {
+        message:
+          "Too many reports from this connection. Please try again in a minute.",
+      });
+    case "invalid_token":
+      return refuse(400, values, {
+        message: "The anti-spam check didn't pass. Please try again.",
+      });
+    case "not_found":
+      return refuse(404, values, {
+        message: "This item isn't available, so the report wasn't sent.",
+      });
+    case "busy":
+      return refuse(503, values, { message: FLOOD_COPY });
+    default:
+      return refuse(503, values, {
+        message: "The report couldn't be saved. Please try again later.",
+      });
+  }
+}
+
+// On an action request the loader doesn't run, so loaderHeaders is empty: the
+// action's own headers (no-store) must be what goes out.
+export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
+  return actionHeaders.has("Cache-Control") ? actionHeaders : loaderHeaders;
 }
 
 export function meta({ data, params }: Route.MetaArgs) {
@@ -52,8 +166,9 @@ export function meta({ data, params }: Route.MetaArgs) {
   ];
 }
 
-export default function Item({ loaderData }: Route.ComponentProps) {
-  const { page, today } = loaderData;
+export default function Item({ loaderData, actionData }: Route.ComponentProps) {
+  const { page, today, siteKey } = loaderData;
+  const [search] = useSearchParams();
   if (!page) return <Unavailable heading="Ballot item" />;
   const { item, meeting, corrections } = page;
   return (
@@ -84,6 +199,11 @@ export default function Item({ loaderData }: Route.ComponentProps) {
             </p>
           </section>
         ) : null}
+        <ReportForm
+          siteKey={siteKey}
+          sent={search.get("reported") === "1"}
+          result={actionData ?? null}
+        />
       </div>
     </main>
   );

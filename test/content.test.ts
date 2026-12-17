@@ -78,20 +78,27 @@ describe("ABOUT", () => {
     expect(everything).not.toContain("An AI model drafts");
     expect(everything).not.toContain("a person reviews");
     expect(JSON.stringify(EXAMPLE_NOTES.arguments)).toContain(
-      "An AI model will draft these summaries from the filing; a person will review each one before it's published.",
+      "An AI model will draft these summaries from the filing. Each is published with its status, and a person will check it.",
     );
   });
 
   test("the tense edits keep the rest of each sentence intact", () => {
     expect(ABOUT_TEXT).toContain(
-      "An AI model will draft these summaries from the filing, and a person will review each one before it's published.",
+      "An AI model will draft these summaries from the filing. Each is published with a label that says whether a person has checked it yet.",
     );
     expect(ABOUT_TEXT).toContain(
       "Our summary prompts, style rules, and a log of every correction will be public, so anyone can check that we keep that promise.",
     );
     expect(ABOUT_TEXT).toContain(
-      "every change to something we've published will be logged publicly, with what changed and why.",
+      "every change to a text a person has checked will be logged publicly, with what changed and why.",
     );
+  });
+
+  test("says how reader reports are used", () => {
+    expect(ABOUT_TEXT).toContain(
+      "Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the correction log.",
+    );
+    expect(ABOUT_TEXT).not.toContain("before it's published");
   });
 
   test("every URL is https", () => {
@@ -260,7 +267,7 @@ describe("EXAMPLES", () => {
       "Examples were chosen to show different kinds of proposals; they aren't recommendations.",
     );
     expect(EXAMPLES_FINE_PRINT).toContain(
-      "These example summaries were written by hand from the filings. On the live site, an AI model will draft them and a person will review each one.",
+      "These example summaries were written by hand from the filings. On the live site, an AI model will draft them, each will be published with its status, and a person will check it.",
     );
     expect(EXAMPLES_FINE_PRINT).toContain("Example content, not real users.");
   });
@@ -380,5 +387,19 @@ describe("PAGES and navigation", () => {
       const numbers = page.description.match(/\d+/g) ?? [];
       expect(numbers.every((n) => n === "2026" || n === "100")).toBe(true);
     }
+  });
+});
+
+describe("review copy", () => {
+  test("doesn't promise review before publication", () => {
+    const text = JSON.stringify([
+      MILESTONES,
+      EXAMPLES,
+      EXAMPLE_NOTES,
+      EXAMPLES_FINE_PRINT,
+    ]);
+    expect(text).not.toContain("before its summary is public");
+    expect(text).not.toContain("before it's published");
+    expect(text).not.toContain("before it\u2019s published");
   });
 });

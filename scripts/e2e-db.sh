@@ -27,13 +27,16 @@ else
   psql_db() { db=$1; shift; docker exec -i openboardroom-e2e-db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -q "$@"; }
 fi
 
-psql_db postgres -c "create role pipeline_rw" -c "create role backup_ro" -c "create role web_ro login password 'web_ro_local'" -c "create database openboardroom"
+psql_db postgres -c "create role pipeline_rw" -c "create role backup_ro" -c "create role web_ro login password 'web_ro_local'" -c "create role web_report login password 'web_report_local'" -c "create database openboardroom"
 # schema.sql carries no grants (the backend dumps it without privileges). web_ro
-# reads the public views and nothing else, as in production.
+# reads the public views and nothing else, as in production. web_report may insert
+# four columns of reader_reports and nothing else, as the backend grants.
 # Drop pg_dump's \restrict lines: older psql clients reject them.
 grep -v '^\\\(un\)\{0,1\}restrict ' "$ROOT/db/schema.sql" | psql_db openboardroom -o /dev/null
 psql_db openboardroom -c "
   grant select on public.public_corrections to web_ro;
+  grant usage on schema public to web_report;
+  grant insert (ballot_item_id, part, body, source_url) on public.reader_reports to web_report;
   do \$\$ declare v text; begin
     for v in select viewname from pg_views where schemaname = 'public' and viewname like 'published\\_%' loop
       execute format('grant select on public.%I to web_ro', v);

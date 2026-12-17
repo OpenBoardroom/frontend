@@ -109,7 +109,7 @@ export const ABOUT: {
             ],
             [
               strong("The arguments."),
-              " The main case for and against, each attributed to whoever makes it (the proponent, the board, and later others such as large funds), written side by side at similar length. An AI model will draft these summaries from the filing, and a person will review each one before it's published. They summarize what others argue, never OpenBoardroom's view.",
+              " The main case for and against, each attributed to whoever makes it (the proponent, the board, and later others such as large funds), written side by side at similar length. An AI model will draft these summaries from the filing. Each is published with a label that says whether a person has checked it yet. A person will check each one. They summarize what others argue, never OpenBoardroom's view.",
             ],
             [
               strong("The community."),
@@ -195,7 +195,7 @@ export const ABOUT: {
             ],
             [
               strong("Corrections:"),
-              " every change to something we've published will be logged publicly, with what changed and why.",
+              " every change to a text a person has checked will be logged publicly, with what changed and why. Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the correction log.",
             ],
           ],
         },

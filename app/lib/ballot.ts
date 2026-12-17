@@ -23,6 +23,7 @@ export type ItemText = {
   kind: string;
   body: string | null;
   origin: string | null;
+  reviewStatus: string;
 };
 export type Text = { body: string; originNote: string };
 
@@ -40,10 +41,17 @@ const OUTCOME_LABELS: Record<string, string> = {
   three_years: "Every three years",
 };
 
-const ORIGIN_NOTES: Record<string, string> = {
-  model: "Drafted with AI from the proxy and checked by a person",
-  reviewer: "Written by a reviewer",
-};
+/** How a text says who wrote it and whether a person has checked it. Unknown origins get no label. */
+export function originNote(
+  origin: string | null,
+  reviewStatus: string,
+): string {
+  if (origin === "reviewer") return "Written by a reviewer";
+  if (origin !== "model") return "";
+  return reviewStatus === "approved"
+    ? "Drafted with AI from the proxy and checked by a person"
+    : "Drafted with AI from the proxy · not yet checked by a person";
+}
 
 const SHAREHOLDER_PENDING =
   "The summary and each side's arguments are being reviewed and will appear here. Until then, read both sides in the proxy statement";
@@ -122,14 +130,19 @@ export function discussionFor(
 } {
   const text = (t: ItemText): Text | null =>
     t.body?.trim()
-      ? { body: t.body, originNote: ORIGIN_NOTES[t.origin ?? ""] ?? "" }
+      ? { body: t.body, originNote: originNote(t.origin, t.reviewStatus) }
       : null;
   const find = (kind: string) => texts.find((x) => x.kind === kind);
   const side = (kind: string): Side => {
     const t = find(kind);
     if (!t) return { state: "pending" };
     const body = text(t);
-    return body ? { state: "text", text: body } : { state: "none" };
+    if (body) return { state: "text", text: body };
+    // An empty text is "no comment" only once a person has checked it; an
+    // unchecked model judgment that nothing was said isn't shown as fact.
+    return t.reviewStatus === "approved"
+      ? { state: "none" }
+      : { state: "pending" };
   };
   const management = type === "management";
   const s = find("summary");

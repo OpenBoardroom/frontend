@@ -28,7 +28,7 @@ export const MILESTONES: Milestone[] = [
   },
   {
     title: "Review and vote results",
-    why: "A person checks each item before its summary is public, and vote results are matched to each company's own report.",
+    why: "Each summary is drafted by an AI model and published with its status until a person checks it. Vote results are matched to each company's own report.",
     status: "done",
     when: "November 2026",
   },

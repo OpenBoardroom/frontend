@@ -95,8 +95,27 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     ]);
     const c = await value(loadItem(db, "COST", "2026-01-15", "2"));
     expect(c?.texts.map((t) => t.body)).toEqual([
+      "Not yet checked: shown with its status.",
       "Shareholders are asked to ratify the Board's selection of the independent registered public accounting firm.",
     ]);
+  });
+
+  it("returns a pending text with its review status", async () => {
+    const c = await value(loadItem(db, "COST", "2026-01-15", "2"));
+    const board = c?.texts.find((t) => t.kind === "board_argument");
+    expect(board?.reviewStatus).toBe("pending");
+    expect(board?.origin).toBe("model");
+    expect(c?.texts.find((t) => t.kind === "summary")?.reviewStatus).toBe(
+      "approved",
+    );
+  });
+
+  it("a newer pending version doesn't hide the approved text", async () => {
+    const i = await value(loadItem(db, "COST", "2026-01-15", "4"));
+    const summary = i?.texts.find((t) => t.kind === "summary");
+    expect(summary?.body).toMatch(/^Shareholders are asked to vote/);
+    expect(summary?.reviewStatus).toBe("approved");
+    expect(JSON.stringify(i?.texts)).not.toContain("Pending revision hidden");
   });
 
   it("returns null for an unknown item", async () => {

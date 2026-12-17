@@ -41,12 +41,13 @@ export function ItemDiscussion({
     ["proponent", "Proponents", proponent],
     ["board", "Board", board],
   ];
-  const notes = new Set(
-    [
-      summary,
-      ...sides.map(([, , s]) => (s?.state === "text" ? s.text : null)),
-    ].flatMap((t) => (t?.originNote ? [t.originNote] : [])),
-  );
+  /** A text's own label, so a page mixing checked and unchecked texts says which is which. */
+  const label = (text: { originNote: string }) =>
+    text.originNote ? (
+      <p className="fine">
+        {text.originNote}. <Link to="/#how">How?</Link>
+      </p>
+    ) : null;
   return (
     <section
       className="panel alt"
@@ -72,13 +73,17 @@ export function ItemDiscussion({
               <CorrectedNote corrections={corrections} fields={["summary"]} />
             </p>
           ) : null}
+          {summary ? label(summary) : null}
           {showSides ? (
             <div className="sides">
-              {sides.map(([who, label, side]) => (
+              {sides.map(([who, heading, side]) => (
                 <div className="side" key={who}>
-                  <p className="side-by">{label}</p>
+                  <p className="side-by">{heading}</p>
                   {side?.state === "text" ? (
-                    <p>{side.text.body}</p>
+                    <>
+                      <p>{side.text.body}</p>
+                      {label(side.text)}
+                    </>
                   ) : (
                     <p className="muted">
                       {sidePlaceholder(who, side?.state ?? "pending")}
@@ -88,11 +93,6 @@ export function ItemDiscussion({
               ))}
             </div>
           ) : null}
-          {[...notes].map((note) => (
-            <p className="fine" key={note}>
-              {note}. <Link to="/#how">How?</Link>
-            </p>
-          ))}
         </>
       )}
     </section>

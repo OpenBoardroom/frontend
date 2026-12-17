@@ -1,5 +1,10 @@
 import { type Kysely, type Selectable, sql } from "kysely";
-import { displayName, filingLabel, type VoteResult } from "../lib/ballot";
+import {
+  displayName,
+  filingLabel,
+  type ItemText,
+  type VoteResult,
+} from "../lib/ballot";
 import { titlePattern } from "../lib/explore";
 import { type DbResult, dbFromEnv, query } from "./db/client";
 import type {
@@ -18,15 +23,18 @@ import type {
  * (`waitUntil`), whether the read answered, failed, or timed out, so a hung
  * read doesn't keep its connection (as `healthz` does).
  */
-export async function withDb<T>(
+export async function withDb<T, D = DB>(
   cf: {
     env: { HYPERDRIVE: { connectionString: string } };
     ctx: { waitUntil: (promise: Promise<unknown>) => void };
   },
-  run: (db: Kysely<DB>) => Promise<T>,
+  run: (db: Kysely<D>) => Promise<T>,
+  // The default suits only the read client (D = DB); other clients pass their own.
   makeDb: (env: {
     HYPERDRIVE: { connectionString: string };
-  }) => Kysely<DB> = dbFromEnv,
+  }) => Kysely<D> = dbFromEnv as unknown as (env: {
+    HYPERDRIVE: { connectionString: string };
+  }) => Kysely<D>,
 ): Promise<T> {
   const db = makeDb(cf.env);
   try {
@@ -102,7 +110,7 @@ export type ItemPage = {
   item: ItemFields;
   /** How many items the meeting has, for "Item 4 of 4". */
   itemCount: number;
-  texts: { kind: string; body: string | null; origin: string | null }[];
+  texts: ItemText[];
   results: VoteResult[];
   corrections: ItemCorrection[];
 };
@@ -157,7 +165,7 @@ const upper = (s: string) => s.toUpperCase();
 
 type TextRow = Pick<
   Selectable<PublishedItemTexts>,
-  "ballot_item_id" | "kind" | "body" | "origin"
+  "ballot_item_id" | "kind" | "body" | "origin" | "review_status"
 >;
 type CorrectionDbRow = Pick<
   Selectable<PublicCorrections>,
@@ -170,7 +178,13 @@ type CorrectionDbRow = Pick<
   | "corrected_at"
 >;
 
-const TEXT_COLUMNS = ["ballot_item_id", "kind", "body", "origin"] as const;
+const TEXT_COLUMNS = [
+  "ballot_item_id",
+  "kind",
+  "body",
+  "origin",
+  "review_status",
+] as const;
 const CORRECTION_COLUMNS = [
   "ballot_item_id",
   "id",
@@ -202,6 +216,7 @@ function toItemPage(
       kind: must(t.kind),
       body: t.body,
       origin: t.origin,
+      reviewStatus: must(t.review_status),
     })),
     results: results.map(toVoteResult),
     corrections: corrections.map((c) => ({
