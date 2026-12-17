@@ -8,6 +8,7 @@ const config = JSON.parse(raw.replace(/^\s*\/\/.*$/gm, "")) as {
     id: string;
     localConnectionString: string;
   }[];
+  vars?: Record<string, string>;
   observability?: {
     enabled?: boolean;
     logs?: { enabled?: boolean; invocation_logs?: boolean };
@@ -47,6 +48,16 @@ describe("Report Hyperdrive binding", () => {
     expect(local.username).toBe("web_report");
     expect(local.hostname).toBe("127.0.0.1");
     expect(local.pathname).toBe("/openboardroom");
+  });
+});
+
+describe("Turnstile site key", () => {
+  it("ships the production widget's key, never a test key", () => {
+    // `wrangler deploy` ships vars as written; tests and dev override with --var
+    // or .dev.vars. Cloudflare's test site keys start 1x, 2x or 3x.
+    const key = config.vars?.TURNSTILE_SITE_KEY ?? "";
+    expect(key).not.toMatch(/^[123]x/);
+    expect(key).toBe("0x4AAAAAAGzixR9-tm0sW4vu");
   });
 });
 

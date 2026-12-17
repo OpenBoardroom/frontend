@@ -33,9 +33,10 @@
     }
   ],
   "vars": {
-    // Public by design. This is Cloudflare's always-pass test site key;
-    // production overrides it. TURNSTILE_SECRET_KEY is a Wrangler secret.
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
+    // Public by design: the production widget's site key, shipped as written by
+    // `wrangler deploy`. e2e (--var) and `pnpm dev` (.dev.vars) override it with
+    // Cloudflare's always-pass test key. TURNSTILE_SECRET_KEY is a Wrangler secret.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGzixR9-tm0sW4vu"
   },
   "main": "./workers/app.ts",
   "workers_dev": true,

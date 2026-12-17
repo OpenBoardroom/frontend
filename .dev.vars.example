@@ -1,3 +1,5 @@
-# Local secrets for `pnpm dev`: copy to .dev.vars (git-ignored).
-# Cloudflare Turnstile always-pass test secret (pairs with the test site key in wrangler.jsonc).
+# Local values for `pnpm dev`: copy to .dev.vars (git-ignored).
+# Cloudflare Turnstile always-pass test keys. The site key overrides the
+# production key in wrangler.jsonc, so local runs never use the real widget.
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
