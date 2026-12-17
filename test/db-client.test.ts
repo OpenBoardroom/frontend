@@ -56,6 +56,37 @@ describe("query", () => {
     expect(log).toHaveBeenCalledWith("Error");
     expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
   });
+
+  it("adds a Postgres error's SQLSTATE code, never its message", async () => {
+    // A SQLSTATE names the failure (e.g. 42703 undefined column) without data.
+    const log = vi.fn();
+    await query(
+      db,
+      async () => {
+        throw Object.assign(new Error("column secret_col does not exist"), {
+          name: "PostgresError",
+          code: "42703",
+        });
+      },
+      3000,
+      log,
+    );
+    expect(log).toHaveBeenCalledWith("PostgresError 42703");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+  });
+
+  it("ignores a code that isn't a SQLSTATE", async () => {
+    const log = vi.fn();
+    await query(
+      db,
+      async () => {
+        throw Object.assign(new Error("x"), { code: "ECONNREFUSED secret" });
+      },
+      3000,
+      log,
+    );
+    expect(log).toHaveBeenCalledWith("Error");
+  });
 });
 
 describe("createDb", () => {

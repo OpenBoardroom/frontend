@@ -41,8 +41,20 @@ export function dbFromEnv(env: {
 }
 
 /**
+ * The error's class, plus its SQLSTATE when it carries one. Never the message:
+ * a driver's message can hold a connection string or data.
+ */
+function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)
+    ? `${error.name} ${code}`
+    : error.name;
+}
+
+/**
  * Run one read, turning any failure or a timeout into `unavailable`. Only the
- * error's class is logged: a driver's message can hold a connection string.
+ * error's class and SQLSTATE are logged (`describeError`).
  */
 export async function query<T>(
   db: Kysely<DB>,
@@ -58,7 +70,7 @@ export async function query<T>(
   try {
     return { ok: true, value: await Promise.race([run(db), timeout]) };
   } catch (error) {
-    log(error instanceof Error ? error.name : typeof error);
+    log(describeError(error));
     return { ok: false, reason: "unavailable" };
   } finally {
     clearTimeout(timer);
