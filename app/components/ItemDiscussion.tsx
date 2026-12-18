@@ -33,21 +33,12 @@ export function ItemDiscussion({
   /** Added to the region's name where several items share a page. */
   context?: string;
 }) {
-  const { summary, proponent, board, showSides, pendingNote } = discussionFor(
-    type,
-    texts,
-  );
+  const { summary, proponent, board, showSides, pendingNote, note } =
+    discussionFor(type, texts);
   const sides: [Who, string, Side | null][] = [
     ["proponent", "Proponents", proponent],
     ["board", "Board", board],
   ];
-  /** A text's own label, so a page mixing checked and unchecked texts says which is which. */
-  const label = (text: { originNote: string }) =>
-    text.originNote ? (
-      <p className="fine">
-        {text.originNote}. <Link to="/#how">How?</Link>
-      </p>
-    ) : null;
   return (
     <section
       className="panel alt"
@@ -73,17 +64,13 @@ export function ItemDiscussion({
               <CorrectedNote corrections={corrections} fields={["summary"]} />
             </p>
           ) : null}
-          {summary ? label(summary) : null}
           {showSides ? (
             <div className="sides">
               {sides.map(([who, heading, side]) => (
                 <div className="side" key={who}>
                   <p className="side-by">{heading}</p>
                   {side?.state === "text" ? (
-                    <>
-                      <p>{side.text.body}</p>
-                      {label(side.text)}
-                    </>
+                    <p>{side.text.body}</p>
                   ) : (
                     <p className="muted">
                       {sidePlaceholder(who, side?.state ?? "pending")}
@@ -92,6 +79,11 @@ export function ItemDiscussion({
                 </div>
               ))}
             </div>
+          ) : null}
+          {note ? (
+            <p className="fine">
+              {note}. <Link to="/#how">How?</Link>
+            </p>
           ) : null}
         </>
       )}

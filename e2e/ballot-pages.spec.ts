@@ -78,7 +78,7 @@ for (const js of [true, false]) {
       expect(bx).toBeGreaterThan(px);
       await expect(
         d.getByText("Drafted with AI from the proxy and checked by a person"),
-      ).toHaveCount(3);
+      ).toHaveCount(1);
       // The discussion box sits below the facts box.
       const fy = (await f.boundingBox())?.y ?? 0;
       const dy = (await d.boundingBox())?.y ?? 0;
@@ -123,44 +123,24 @@ for (const js of [true, false]) {
       );
     });
 
-    test("each text carries its own status label on a mixed page", async ({
+    test("a mixed section shows one label, the unchecked one, below both sides", async ({
       page,
     }) => {
       await page.goto("/company/BRK-B/2026-05-02/4");
       const d = discussion(page);
-      const checked = "Drafted with AI from the proxy and checked by a person";
       const pending =
         "Drafted with AI from the proxy · not yet checked by a person";
-      const summaryLabel = d
-        .locator("p", { hasText: "Approved summary beside pending arguments." })
-        .locator("xpath=following-sibling::p[1]");
-      await expect(summaryLabel).toHaveText(new RegExp(checked));
-      const side = (who: string) => d.locator(".side", { hasText: who });
-      await expect(
-        side("Pending proponent text, shown with its status.").getByText(
-          pending,
-        ),
-      ).toBeVisible();
-      await expect(
-        side("Pending board text, shown with its status.").getByText(pending),
-      ).toBeVisible();
-      await expect(d.getByText(pending)).toHaveCount(2);
-      await expect(d.getByText(checked)).toHaveCount(1);
-      // Same position on both sides: the label sits just below its text.
-      const y = async (who: string) => {
-        const box = await side(who).getByText(pending).boundingBox();
-        const text = await side(who).locator("p").nth(1).boundingBox();
-        return (box?.y ?? 0) - (text?.y ?? 0);
-      };
-      expect(
-        await y("Pending proponent text, shown with its status."),
-      ).toBeGreaterThan(0);
-      expect(
-        Math.abs(
-          (await y("Pending proponent text, shown with its status.")) -
-            (await y("Pending board text, shown with its status.")),
-        ),
-      ).toBeLessThan(40);
+      await expect(d.getByText(pending)).toHaveCount(1);
+      await expect(d.getByText("and checked by a person")).toHaveCount(0);
+      const label = (await d.getByText(pending).boundingBox())?.y ?? 0;
+      for (const text of [
+        "Pending proponent text, shown with its status.",
+        "Pending board text, shown with its status.",
+      ]) {
+        const box = await d.getByText(text).boundingBox();
+        expect(label).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0));
+      }
+      await expect(d.getByRole("link", { name: "How?" })).toHaveCount(1);
     });
 
     test("an approved text keeps the checked label, and a pending revision is hidden", async ({
@@ -170,7 +150,7 @@ for (const js of [true, false]) {
       const d = discussion(page);
       await expect(
         d.getByText("Drafted with AI from the proxy and checked by a person"),
-      ).toHaveCount(3);
+      ).toHaveCount(1);
       await expect(d.getByText("not yet checked")).toHaveCount(0);
       await expect(page.getByText("Pending revision hidden")).toHaveCount(0);
     });
