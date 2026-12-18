@@ -1011,14 +1011,33 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* The panel opens right under the item's meta line, above its title. */
 .report {
-  margin-top: 24px;
+  margin: 8px 0 20px;
 }
 
-.report-toggle {
+/* A flag after "Item x of y": muted like the line it sits in, with a 24px
+   target (WCAG 2.5.8). */
+.report-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin-left: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 1.1em;
+  vertical-align: middle;
   cursor: pointer;
+}
+
+.report-flag:hover,
+.report-flag[aria-expanded="true"] {
   color: var(--ob-link);
-  text-decoration: underline;
 }
 
 .report-form {
@@ -1063,7 +1082,7 @@ main {
   font-weight: 600;
 }
 
-.report-toggle:focus-visible,
+.report-flag:focus-visible,
 .report-field:focus-visible,
 .report-button:focus-visible {
   outline: 2px solid var(--ob-link);
