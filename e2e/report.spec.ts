@@ -46,6 +46,12 @@ test("a reader sends a report and sees the confirmation", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "correction log" }),
   ).toHaveAttribute("href", "/corrections");
+  // The sent form closes: its token is spent, so it can't be sent twice.
+  await expect(page.getByRole("button", FLAG)).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(page.getByLabel("What is the problem?")).toHaveCount(0);
 });
 
 test("the flag sits on the item's meta line and opens the form under it", async ({

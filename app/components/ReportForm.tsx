@@ -128,8 +128,8 @@ export function ReportForm({
     };
   }, [showForm, siteKey]);
 
-  // Opened by the flag: start at the first field. A refused submission keeps
-  // the focus on its alert instead.
+  // Opened by the flag: start at the first field. After a refused submission,
+  // focus stays where it was and the role="alert" messages announce the errors.
   useEffect(() => {
     if (showForm && result === null) part.current?.focus();
   }, [showForm, result]);
