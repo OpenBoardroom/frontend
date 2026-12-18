@@ -90,31 +90,31 @@ describe("ItemDiscussion", () => {
     expect(out).not.toContain("argues</p>");
   });
 
-  it("labels each text with its own status on a mixed page", () => {
+  it("shows one label, last, and the cautious one on a mixed section", () => {
     const out = discussion("shareholder", [
       withStatus("summary", "SUMMARY", "approved"),
       withStatus("proponent_argument", "PROPONENT-TEXT", "pending"),
-      withStatus("board_argument", "BOARD-TEXT", "pending"),
+      withStatus("board_argument", "BOARD-TEXT", "approved"),
     ]);
     const checked = "Drafted with AI from the proxy and checked by a person";
     const pending =
       "Drafted with AI from the proxy · not yet checked by a person";
-    // The label comes right after its text, before the next text begins.
-    const between = (from: string, to: string) =>
-      out.slice(out.indexOf(from), out.indexOf(to));
-    expect(between("SUMMARY", "PROPONENT-TEXT")).toContain(checked);
-    expect(between("SUMMARY", "PROPONENT-TEXT")).not.toContain(pending);
-    const proponent = between("PROPONENT-TEXT", 'class="side-by">Board<');
-    const board = out.slice(out.indexOf("BOARD-TEXT"));
-    expect(proponent).toContain(pending);
-    expect(board).toContain(pending);
-    // Same element and class on both sides.
-    const labelTag = (part: string) =>
-      /<p class="([^"]*)">Drafted with AI/.exec(part)?.[1];
-    expect(labelTag(proponent)).toBeDefined();
-    expect(labelTag(proponent)).toBe(labelTag(board));
-    expect(out.split(pending)).toHaveLength(3);
-    expect(out.split(checked)).toHaveLength(2);
+    expect(out.split(pending)).toHaveLength(2);
+    expect(out).not.toContain(checked);
+    // After both sides, as the section's last element.
+    expect(out.indexOf(pending)).toBeGreaterThan(out.indexOf("BOARD-TEXT"));
+    expect(out).toMatch(
+      /<p class="fine">Drafted with AI from the proxy · not yet checked by a person\. <a href="\/#how"[^>]*>How\?<\/a><\/p><\/section>$/,
+    );
+  });
+
+  it("shows no label when the section shows no text", () => {
+    const out = discussion("shareholder", [
+      t("proponent_argument", null),
+      t("board_argument", null),
+    ]);
+    expect(out).toContain("The board posted no comment.");
+    expect(out).not.toContain("How?");
   });
 
   it("says the board posted no comment when its approved text is empty", () => {

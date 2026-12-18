@@ -25,7 +25,7 @@ export type ItemText = {
   origin: string | null;
   reviewStatus: string;
 };
-export type Text = { body: string; originNote: string };
+export type Text = { body: string };
 
 const NO_OUTCOME_NOTE =
   "The company's report gives the counts but doesn't state the outcome.";
@@ -41,16 +41,25 @@ const OUTCOME_LABELS: Record<string, string> = {
   three_years: "Every three years",
 };
 
-/** How a text says who wrote it and whether a person has checked it. Unknown origins get no label. */
-export function originNote(
-  origin: string | null,
-  reviewStatus: string,
+const CHECKED = "Drafted with AI from the proxy and checked by a person";
+const UNCHECKED =
+  "Drafted with AI from the proxy · not yet checked by a person";
+
+/**
+ * The arguments section's one label, over the texts it shows. Any unchecked
+ * model text makes the whole label unchecked, so nothing unchecked reads as
+ * checked; a checked model text covers a reviewer's text beside it. Unknown
+ * origins, and a section showing no text, get no label (spec goal 3, #79).
+ */
+export function sectionNote(
+  texts: Pick<ItemText, "origin" | "reviewStatus">[],
 ): string {
-  if (origin === "reviewer") return "Written by a reviewer";
-  if (origin !== "model") return "";
-  return reviewStatus === "approved"
-    ? "Drafted with AI from the proxy and checked by a person"
-    : "Drafted with AI from the proxy · not yet checked by a person";
+  const model = texts.filter((t) => t.origin === "model");
+  if (model.some((t) => t.reviewStatus !== "approved")) return UNCHECKED;
+  if (model.length > 0) return CHECKED;
+  if (texts.some((t) => t.origin === "reviewer"))
+    return "Written by a reviewer";
+  return "";
 }
 
 const SHAREHOLDER_PENDING =
@@ -127,11 +136,15 @@ export function discussionFor(
   board: Side | null;
   showSides: boolean;
   pendingNote: string | null;
+  /** The section's one status label; empty when it shows no text. */
+  note: string;
 } {
-  const text = (t: ItemText): Text | null =>
-    t.body?.trim()
-      ? { body: t.body, originNote: originNote(t.origin, t.reviewStatus) }
-      : null;
+  const shown: ItemText[] = [];
+  const text = (t: ItemText): Text | null => {
+    if (!t.body?.trim()) return null;
+    shown.push(t);
+    return { body: t.body };
+  };
   const find = (kind: string) => texts.find((x) => x.kind === kind);
   const side = (kind: string): Side => {
     const t = find(kind);
@@ -158,7 +171,14 @@ export function discussionFor(
       : management
         ? MANAGEMENT_PENDING
         : SHAREHOLDER_PENDING;
-  return { summary, proponent, board, showSides, pendingNote };
+  return {
+    summary,
+    proponent,
+    board,
+    showSides,
+    pendingNote,
+    note: sectionNote(shown),
+  };
 }
 
 export function fieldLabel(field: string): string {

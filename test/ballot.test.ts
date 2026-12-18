@@ -122,11 +122,12 @@ describe("discussionFor", () => {
       t("board_argument", "B"),
     ]);
     expect(d).toEqual({
-      summary: { body: "S", originNote: MODEL },
-      proponent: { state: "text", text: { body: "P", originNote: MODEL } },
-      board: { state: "text", text: { body: "B", originNote: MODEL } },
+      summary: { body: "S" },
+      proponent: { state: "text", text: { body: "P" } },
+      board: { state: "text", text: { body: "B" } },
       showSides: true,
       pendingNote: null,
+      note: MODEL,
     });
   });
   test("shareholder with none is pending", () => {
@@ -159,33 +160,55 @@ describe("discussionFor", () => {
       "The summary is being reviewed and will appear here. Until then, read the item in the proxy statement",
     );
   });
+  const PENDING =
+    "Drafted with AI from the proxy · not yet checked by a person";
   test("labels follow origin and review status", () => {
     const note = (origin: string, status: string) =>
-      discussionFor("management", [t("summary", "S", origin, status)]).summary
-        ?.originNote;
-    expect(note("model", "pending")).toBe(
-      "Drafted with AI from the proxy · not yet checked by a person",
-    );
-    expect(note("model", "approved")).toBe(
-      "Drafted with AI from the proxy and checked by a person",
-    );
+      discussionFor("management", [t("summary", "S", origin, status)]).note;
+    expect(note("model", "pending")).toBe(PENDING);
+    expect(note("model", "approved")).toBe(MODEL);
     expect(note("reviewer", "approved")).toBe("Written by a reviewer");
   });
-  test("both sides get the same label when pending", () => {
+  test("one pending text makes the whole section's label pending", () => {
     const d = discussionFor("shareholder", [
+      t("summary", "S", "model", "approved"),
       t("proponent_argument", "P", "model", "pending"),
-      t("board_argument", "B", "model", "pending"),
+      t("board_argument", "B", "model", "approved"),
     ]);
-    const pending =
-      "Drafted with AI from the proxy · not yet checked by a person";
-    expect(d.proponent).toEqual({
-      state: "text",
-      text: { body: "P", originNote: pending },
-    });
-    expect(d.board).toEqual({
-      state: "text",
-      text: { body: "B", originNote: pending },
-    });
+    expect(d.note).toBe(PENDING);
+  });
+  test("a checked model text outranks a reviewer's text", () => {
+    const d = discussionFor("shareholder", [
+      t("summary", "S", "reviewer", "approved"),
+      t("proponent_argument", "P", "model", "approved"),
+      t("board_argument", "B", "model", "approved"),
+    ]);
+    expect(d.note).toBe(MODEL);
+  });
+  test("only shown texts count toward the label", () => {
+    // A pending empty side shows a placeholder, so its status doesn't count.
+    const d = discussionFor("shareholder", [
+      t("summary", "S", "model", "approved"),
+      t("proponent_argument", "P", "model", "approved"),
+      t("board_argument", "", "model", "pending"),
+    ]);
+    expect(d.board).toEqual({ state: "pending" });
+    expect(d.note).toBe(MODEL);
+  });
+  test("a section showing no text has no label", () => {
+    expect(discussionFor("shareholder", []).note).toBe("");
+    const none = discussionFor("shareholder", [
+      t("proponent_argument", null, "model", "approved"),
+      t("board_argument", null, "model", "approved"),
+    ]);
+    expect(none.showSides).toBe(true);
+    expect(none.note).toBe("");
+  });
+  test("an unknown origin gives no label", () => {
+    expect(
+      discussionFor("management", [t("summary", "S", "import", "approved")])
+        .note,
+    ).toBe("");
   });
   test.each([
     ["proponent_argument", "proponent"],
@@ -209,12 +232,6 @@ describe("discussionFor", () => {
     ]);
     expect(d.board).toEqual({ state: "pending" });
     expect(d.proponent?.state).toBe("text");
-  });
-  test("a reviewer summary says so", () => {
-    expect(
-      discussionFor("management", [t("summary", "S", "reviewer")]).summary
-        ?.originNote,
-    ).toBe("Written by a reviewer");
   });
   test("summary alone shows no sides and no pending note", () => {
     const d = discussionFor("shareholder", [t("summary", "S")]);

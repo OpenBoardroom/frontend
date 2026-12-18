@@ -1,8 +1,15 @@
 import type { Kysely } from "kysely";
-import { data, Link, redirect, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import {
+  data,
+  Link,
+  redirect,
+  useLocation,
+  useSearchParams,
+} from "react-router";
 import { CorrectionEntry } from "~/components/CorrectionEntry";
 import { ItemCard } from "~/components/ItemCard";
-import { ReportForm } from "~/components/ReportForm";
+import { ReportFlag, ReportForm } from "~/components/ReportForm";
 import { Unavailable } from "~/components/Unavailable";
 import { formatDate, kindLabel, newYorkToday } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
@@ -169,15 +176,33 @@ export function meta({ data, params }: Route.MetaArgs) {
 export default function Item({ loaderData, actionData }: Route.ComponentProps) {
   const { page, today, siteKey } = loaderData;
   const [search] = useSearchParams();
+  // Null until the reader uses the flag: a refused submission then comes back
+  // with the panel open and the reader's text, and the flag can still close it.
+  const [reporting, setReporting] = useState<boolean | null>(null);
+  const failed = actionData != null;
+  const sent = search.get("reported") === "1";
+  const { pathname } = useLocation();
+  // The route stays mounted across a send and between items, so close the
+  // panel then: a sent form's Turnstile token is spent.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on these changes
+  useEffect(() => setReporting(null), [sent, pathname]);
   if (!page) return <Unavailable heading="Ballot item" />;
   const { item, meeting, corrections } = page;
+  const open = reporting ?? failed;
   return (
     <main className="page">
       <div className="ob record">
         <p className="muted">
           <Link to={`/company/${page.ticker}`}>{page.companyName}</Link>
-          {` · ${kindLabel(meeting.kind)}, ${formatDate(meeting.date, "long")} · Item ${item.number} of ${page.itemCount}`}
+          {` · ${kindLabel(meeting.kind)}, ${formatDate(meeting.date, "long")} · Item ${item.number} of ${page.itemCount} `}
+          <ReportFlag open={open} onToggle={() => setReporting(!open)} />
         </p>
+        <ReportForm
+          siteKey={siteKey}
+          sent={sent}
+          result={actionData ?? null}
+          open={open}
+        />
         {item.status === "withdrawn" ? (
           <p>
             <strong>Withdrawn</strong>
@@ -199,11 +224,6 @@ export default function Item({ loaderData, actionData }: Route.ComponentProps) {
             </p>
           </section>
         ) : null}
-        <ReportForm
-          siteKey={siteKey}
-          sent={search.get("reported") === "1"}
-          result={actionData ?? null}
-        />
       </div>
     </main>
   );
