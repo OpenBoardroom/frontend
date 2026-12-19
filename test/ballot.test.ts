@@ -369,9 +369,10 @@ describe("displayName", () => {
   });
 });
 
-describe("displayName over the S&P 100", () => {
-  test("has all 100 companies", () => {
-    expect(companyNames).toHaveLength(100);
+describe("displayName over the S&P 500", () => {
+  // Every company in backend/data/companies.csv (BR-76, list of 2026-12-17).
+  test("has all 500 companies", () => {
+    expect(companyNames).toHaveLength(500);
   });
   test.each(companyNames)("%s: %s shows as %s", (ticker, edgar, shown) => {
     expect(displayName(edgar, ticker)).toBe(shown);
