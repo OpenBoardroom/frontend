@@ -117,6 +117,7 @@ export const COMPANY_NAMES: Record<string, string> = {
   SLB: "SLB",
   SN: "SharkNinja",
   SO: "Southern Company",
+  SPGI: "S&P Global",
   STE: "STERIS",
   T: "AT&T",
   TDG: "TransDigm Group",

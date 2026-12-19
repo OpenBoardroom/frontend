@@ -88,3 +88,17 @@ it("the footer links the correction log", () => {
   expect(out).toContain("<footer");
   expect(out).toMatch(/<a href="\/corrections"[^>]*>Corrections<\/a>/);
 });
+
+it("the Ballot intro says which meetings each view lists", async () => {
+  const { default: Ballot } = await import("../app/routes/ballot");
+  const page = (view: "soon" | "later") =>
+    html(
+      createElement(Ballot, {
+        loaderData: { rows: [], view, from: "2027-02-14" },
+      } as never),
+    );
+  expect(page("soon")).toContain(
+    "Shareholder meetings in the next 30 days, soonest first.",
+  );
+  expect(page("later")).toContain("Later shareholder meetings, soonest first.");
+});

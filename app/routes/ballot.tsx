@@ -62,7 +62,11 @@ export default function Ballot({ loaderData }: Route.ComponentProps) {
     <main className="page">
       <div className="ob record">
         <h1>Ballot</h1>
-        <p>Upcoming shareholder meetings, soonest first.</p>
+        <p>
+          {loaderData.view === "later"
+            ? "Later shareholder meetings, soonest first."
+            : "Shareholder meetings in the next 30 days, soonest first."}
+        </p>
         <BallotList
           rows={loaderData.rows}
           view={loaderData.view}
