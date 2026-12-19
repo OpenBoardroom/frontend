@@ -52,7 +52,7 @@ export const MILESTONES: Milestone[] = [
   },
   {
     title: "Launch for the 2027 proxy season",
-    why: "Upcoming S&P 100 ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
+    why: "Upcoming S&P 500 ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
     status: "next",
     when: "during the 2027 season",
   },

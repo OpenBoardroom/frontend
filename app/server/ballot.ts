@@ -492,12 +492,22 @@ export function loadItems(
   });
 }
 
-/** Meetings on or after `today` (YYYY-MM-DD, New York's date), soonest first. */
+/** Meetings a Ballot page lists. */
+export const BALLOT_PAGE_SIZE = 50;
+
+/**
+ * One page (from 1) of the meetings on or after `today` (YYYY-MM-DD, New
+ * York's date), soonest first, with how many there are in all.
+ */
 export function loadBallot(
   db: Kysely<DB>,
   today: string,
-): Promise<DbResult<BallotRow[]>> {
+  page: number,
+): Promise<DbResult<{ rows: BallotRow[]; total: number }>> {
   return query(db, async (db) => {
+    const counted = await sql<{ total: string }>`
+      select count(*) as total from published_meetings
+      where meeting_date >= ${today}::date`.execute(db);
     const rows = await sql<{
       ticker: string;
       company_name: string;
@@ -511,14 +521,21 @@ export function loadBallot(
       left join published_ballot_items i on i.meeting_id = m.id
       where m.meeting_date >= ${today}::date
       group by m.id, m.ticker, m.company_name, m.meeting_date, m.kind
-      order by m.meeting_date, m.ticker`.execute(db);
-    return rows.rows.map((r) => ({
-      ticker: r.ticker,
-      name: displayName(r.company_name, r.ticker),
-      meetingDate: r.date,
-      kind: r.kind,
-      itemCount: Number(r.item_count),
-    }));
+      order by m.meeting_date, m.ticker, m.id
+      limit ${BALLOT_PAGE_SIZE} offset ${(page - 1) * BALLOT_PAGE_SIZE}`.execute(
+      db,
+    );
+    const total = Number(counted.rows[0]?.total ?? 0);
+    return {
+      total,
+      rows: rows.rows.map((r) => ({
+        ticker: r.ticker,
+        name: displayName(r.company_name, r.ticker),
+        meetingDate: r.date,
+        kind: r.kind,
+        itemCount: Number(r.item_count),
+      })),
+    };
   });
 }
 
