@@ -8,6 +8,8 @@ import {
 import { MILESTONES } from "../app/content/milestones";
 import { NAV_LINKS, PAGES, SEARCH_LABEL } from "../app/content/pages";
 import { orderProblem, timingProblem } from "../app/lib/roadmap";
+import { meta as ballotMeta } from "../app/routes/ballot";
+import { meta as exploreMeta } from "../app/routes/explore";
 
 function inlineText(part: Inline): string {
   return typeof part === "string" ? part : part.text;
@@ -307,7 +309,7 @@ describe("MILESTONES", () => {
       "The code, data and accounts move from Boardroom LLC to a nonprofit, so no private owner controls the platform.",
     );
     expect(why("Launch for the 2027 proxy season")).toBe(
-      "Upcoming S&P 100 ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
+      "Upcoming S&P 500 ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
     );
     expect(why("Ballot data for the S&P 500")).toBe(
       "Ballots for the rest of the S&P 500 are added as their proxy statements arrive.",
@@ -401,5 +403,38 @@ describe("review copy", () => {
     expect(text).not.toContain("before its summary is public");
     expect(text).not.toContain("before it's published");
     expect(text).not.toContain("before it\u2019s published");
+  });
+});
+
+describe("coverage wording (spec 2026-12-18 §5)", () => {
+  const description = (tags: unknown) =>
+    (tags as { name?: string; content?: string }[]).find(
+      (t) => t.name === "description",
+    )?.content;
+
+  test("Ballot and Explore describe S&P 500 coverage", () => {
+    expect(description(ballotMeta({} as never))).toBe(
+      "Upcoming shareholder meetings of S&P 500 companies, soonest first, with each company's ballot.",
+    );
+    expect(description(exploreMeta({} as never))).toBe(
+      "S&P 500 companies (S&P 100 for 2026 meetings), ordered by their latest proxy or results filing. Filter by company, proposal title, status, or filing type.",
+    );
+  });
+
+  test("the S&P 100 is named only for 2026", () => {
+    const sources = import.meta.glob<string>("../app/**/*.{ts,tsx}", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    });
+    const naming = Object.entries(sources)
+      .filter(([, text]) => /S&(amp;)?P 100/.test(text))
+      .map(([path]) => path)
+      .sort();
+    // The done 2026 milestone, and Explore's "(S&P 100 for 2026 meetings)".
+    expect(naming).toEqual([
+      "../app/content/milestones.ts",
+      "../app/routes/explore.tsx",
+    ]);
   });
 });

@@ -27,7 +27,7 @@ export function meta(_: Route.MetaArgs) {
     {
       name: "description",
       content:
-        "Upcoming shareholder meetings of S&P 100 companies, soonest first, with each company's ballot.",
+        "Upcoming shareholder meetings of S&P 500 companies, soonest first, with each company's ballot.",
     },
     { property: "og:url", content: canonicalUrl("/ballot") },
   ];

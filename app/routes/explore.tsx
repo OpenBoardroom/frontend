@@ -115,7 +115,7 @@ export function meta(_: Route.MetaArgs) {
     {
       name: "description",
       content:
-        "S&P 100 companies, ordered by their latest proxy or results filing. Filter by company, proposal title, status, or filing type.",
+        "S&P 500 companies (S&P 100 for 2026 meetings), ordered by their latest proxy or results filing. Filter by company, proposal title, status, or filing type.",
     },
     { property: "og:url", content: canonicalUrl("/explore") },
   ];

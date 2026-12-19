@@ -11,7 +11,7 @@ const html = (el: React.ReactElement) =>
 it("says no meetings are scheduled, and still links Explore, when the list is empty", () => {
   const out = html(createElement(BallotList, { rows: [] }));
   expect(out).toContain("No meetings are scheduled yet.");
-  expect(out).toContain("Most S&amp;P 100 companies file in March and April.");
+  expect(out).toContain("Most S&amp;P 500 companies file in March and April.");
   expect(out).toContain('href="/explore"');
   expect(out).toContain(">Browse companies in Explore</a>");
 });
