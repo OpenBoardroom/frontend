@@ -382,17 +382,33 @@ for (const js of [true, false]) {
   test.describe(`ballot and corrections, JavaScript ${js ? "on" : "off"}`, () => {
     test.use({ javaScriptEnabled: js });
 
-    test("/ballot lists the upcoming meeting and links Explore", async ({
+    test("/ballot shows the next 30 days and links later meetings", async ({
       page,
     }) => {
-      const response = await page.goto("/ballot");
+      // The seed's only upcoming meeting is in 2099, so it is a later one.
+      await page.goto("/ballot");
+      await expect(
+        page.getByText("No meetings in the next 30 days."),
+      ).toBeVisible();
+      await page.getByRole("link", { name: "Later meetings" }).click();
+      await expect(page).toHaveURL(/\/ballot\?later=1$/);
+      await expect(page.getByText(/^Meetings from .+ on\./)).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Next 30 days" }),
+      ).toHaveAttribute("href", "/ballot");
+    });
+
+    test("/ballot?later=1 lists the upcoming meeting and links Explore", async ({
+      page,
+    }) => {
+      const response = await page.goto("/ballot?later=1");
       expect(response?.headers()["cache-control"]).toBe(
         "public, max-age=60, s-maxage=300",
       );
       await expect(page).toHaveTitle("Ballot · OpenBoardroom");
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         "href",
-        "https://openboardroom.org/ballot",
+        "https://openboardroom.org/ballot?later=1",
       );
       const row = page
         .getByRole("listitem")
@@ -404,7 +420,7 @@ for (const js of [true, false]) {
         row.getByRole("link", { name: /Fixture Upcoming/ }),
       ).toHaveAttribute("href", "/company/FIXT");
       await expect(
-        page.getByText("Most S&P 100 companies file in March and April."),
+        page.getByText("Most S&P 500 companies file in March and April."),
       ).toBeVisible();
       await expect(
         page
@@ -477,7 +493,7 @@ for (const js of [true, false]) {
       page,
     }) => {
       test.skip(!js, "axe needs JavaScript");
-      for (const path of ["/ballot", "/corrections"]) {
+      for (const path of ["/ballot", "/ballot?later=1", "/corrections"]) {
         for (const width of [360, 1280]) {
           await page.setViewportSize({ width, height: 800 });
           await page.goto(path);

@@ -1,27 +1,45 @@
 import { data } from "react-router";
 import { BallotList } from "~/components/BallotList";
 import { Unavailable } from "~/components/Unavailable";
-import { newYorkToday } from "~/lib/ballot";
+import { addDays, newYorkToday } from "~/lib/ballot";
 import { canonicalUrl } from "~/lib/site";
-import { loadBallot, pageHeaders, withDb } from "~/server/ballot";
+import {
+  type BallotView,
+  loadBallot,
+  pageHeaders,
+  withDb,
+} from "~/server/ballot";
 import { cloudflareContext } from "~/server/cloudflare-context";
 import type { Route } from "./+types/ballot";
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context, request }: Route.LoaderArgs) {
+  const view: BallotView =
+    new URL(request.url).searchParams.get("later") === "1" ? "later" : "soon";
+  const today = newYorkToday();
+  const from = addDays(today, 30);
   const result = await withDb(context.get(cloudflareContext), (db) =>
-    loadBallot(db, newYorkToday()),
+    loadBallot(db, today, view),
   );
   if (!result.ok) {
-    return data({ rows: null }, { status: 503, headers: pageHeaders(false) });
+    return data(
+      { rows: null, view, from },
+      { status: 503, headers: pageHeaders(false) },
+    );
   }
-  return data({ rows: result.value }, { headers: pageHeaders(true) });
+  return data(
+    { rows: result.value, view, from },
+    { headers: pageHeaders(true) },
+  );
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
   return loaderHeaders;
 }
 
-export function meta(_: Route.MetaArgs) {
+const path = (view: BallotView) =>
+  view === "later" ? "/ballot?later=1" : "/ballot";
+
+export function meta({ data }: Route.MetaArgs) {
   return [
     { title: "Ballot · OpenBoardroom" },
     {
@@ -29,13 +47,14 @@ export function meta(_: Route.MetaArgs) {
       content:
         "Upcoming shareholder meetings of S&P 500 companies, soonest first, with each company's ballot.",
     },
-    { property: "og:url", content: canonicalUrl("/ballot") },
+    { property: "og:url", content: canonicalUrl(path(data?.view ?? "soon")) },
+    {
+      tagName: "link",
+      rel: "canonical",
+      href: canonicalUrl(path(data?.view ?? "soon")),
+    },
   ];
 }
-
-export const links: Route.LinksFunction = () => [
-  { rel: "canonical", href: canonicalUrl("/ballot") },
-];
 
 export default function Ballot({ loaderData }: Route.ComponentProps) {
   if (!loaderData.rows) return <Unavailable heading="Ballot" />;
@@ -44,7 +63,11 @@ export default function Ballot({ loaderData }: Route.ComponentProps) {
       <div className="ob record">
         <h1>Ballot</h1>
         <p>Upcoming shareholder meetings, soonest first.</p>
-        <BallotList rows={loaderData.rows} />
+        <BallotList
+          rows={loaderData.rows}
+          view={loaderData.view}
+          from={loaderData.from}
+        />
       </div>
     </main>
   );

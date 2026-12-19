@@ -492,11 +492,22 @@ export function loadItems(
   });
 }
 
-/** Meetings on or after `today` (YYYY-MM-DD, New York's date), soonest first. */
+/** Which part of the Ballot page: the next 30 days, or the meetings after them. */
+export type BallotView = "soon" | "later";
+
+/**
+ * Upcoming meetings, soonest first: `soon` is the 30 days from `today`
+ * (YYYY-MM-DD, New York's date), `later` everything after them.
+ */
 export function loadBallot(
   db: Kysely<DB>,
   today: string,
+  view: BallotView,
 ): Promise<DbResult<BallotRow[]>> {
+  const window =
+    view === "soon"
+      ? sql`m.meeting_date >= ${today}::date and m.meeting_date < ${today}::date + 30`
+      : sql`m.meeting_date >= ${today}::date + 30`;
   return query(db, async (db) => {
     const rows = await sql<{
       ticker: string;
@@ -509,7 +520,7 @@ export function loadBallot(
              m.kind, count(i.id) as item_count
       from published_meetings m
       left join published_ballot_items i on i.meeting_id = m.id
-      where m.meeting_date >= ${today}::date
+      where ${window}
       group by m.id, m.ticker, m.company_name, m.meeting_date, m.kind
       order by m.meeting_date, m.ticker`.execute(db);
     return rows.rows.map((r) => ({

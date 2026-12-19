@@ -8,12 +8,45 @@ import { SiteFooter } from "../app/components/SiteFooter";
 const html = (el: React.ReactElement) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, el));
 
-it("says no meetings are scheduled, and still links Explore, when the list is empty", () => {
-  const out = html(createElement(BallotList, { rows: [] }));
-  expect(out).toContain("No meetings are scheduled yet.");
+it("soon view with no rows says none in 30 days and links later meetings", () => {
+  const out = html(
+    createElement(BallotList, { rows: [], view: "soon", from: "2027-02-14" }),
+  );
+  expect(out).toContain("No meetings in the next 30 days.");
+  expect(out).toMatch(/<a href="\/ballot\?later=1"[^>]*>Later meetings<\/a>/);
   expect(out).toContain("Most S&amp;P 500 companies file in March and April.");
-  expect(out).toContain('href="/explore"');
   expect(out).toContain(">Browse companies in Explore</a>");
+});
+
+it("later view states its start date and links back", () => {
+  const out = html(
+    createElement(BallotList, {
+      rows: [
+        {
+          ticker: "FIXT",
+          name: "Fixture Upcoming Co (FIXT)",
+          meetingDate: "2099-06-01",
+          kind: "annual",
+          itemCount: 2,
+        },
+      ],
+      view: "later",
+      from: "2027-02-14",
+    }),
+  );
+  expect(out).toContain("Meetings from February 14, 2027 on.");
+  expect(out).toMatch(/<a href="\/ballot"[^>]*>Next 30 days<\/a>/);
+  expect(out).not.toContain("Later meetings");
+  expect(out).toContain("June 1, 2099");
+});
+
+it("later view with no rows says none scheduled", () => {
+  const out = html(
+    createElement(BallotList, { rows: [], view: "later", from: "2027-02-14" }),
+  );
+  expect(out).toContain("No later meetings are scheduled yet.");
+  expect(out).not.toContain("No meetings in the next 30 days.");
+  expect(out).toContain("Most S&amp;P 500 companies file in March and April.");
 });
 
 it("lists each meeting with its date, company link, kind, and item count", () => {
@@ -35,9 +68,11 @@ it("lists each meeting with its date, company link, kind, and item count", () =>
           itemCount: 1,
         },
       ],
+      view: "soon",
+      from: "2099-07-01",
     }),
   );
-  expect(out).not.toContain("No meetings are scheduled yet.");
+  expect(out).not.toContain("No meetings in the next 30 days.");
   expect(out).toMatch(
     /<a href="\/company\/FIXT"[^>]*>Fixture Upcoming Co \(FIXT\)<\/a>/,
   );
