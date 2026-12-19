@@ -492,23 +492,22 @@ export function loadItems(
   });
 }
 
-/** Which part of the Ballot page: the next 30 days, or the meetings after them. */
-export type BallotView = "soon" | "later";
+/** Meetings a Ballot page lists. */
+export const BALLOT_PAGE_SIZE = 50;
 
 /**
- * Upcoming meetings, soonest first: `soon` is the 30 days from `today`
- * (YYYY-MM-DD, New York's date), `later` everything after them.
+ * One page (from 1) of the meetings on or after `today` (YYYY-MM-DD, New
+ * York's date), soonest first, with how many there are in all.
  */
 export function loadBallot(
   db: Kysely<DB>,
   today: string,
-  view: BallotView,
-): Promise<DbResult<BallotRow[]>> {
-  const window =
-    view === "soon"
-      ? sql`m.meeting_date >= ${today}::date and m.meeting_date < ${today}::date + 30`
-      : sql`m.meeting_date >= ${today}::date + 30`;
+  page: number,
+): Promise<DbResult<{ rows: BallotRow[]; total: number }>> {
   return query(db, async (db) => {
+    const counted = await sql<{ total: string }>`
+      select count(*) as total from published_meetings
+      where meeting_date >= ${today}::date`.execute(db);
     const rows = await sql<{
       ticker: string;
       company_name: string;
@@ -520,16 +519,23 @@ export function loadBallot(
              m.kind, count(i.id) as item_count
       from published_meetings m
       left join published_ballot_items i on i.meeting_id = m.id
-      where ${window}
+      where m.meeting_date >= ${today}::date
       group by m.id, m.ticker, m.company_name, m.meeting_date, m.kind
-      order by m.meeting_date, m.ticker`.execute(db);
-    return rows.rows.map((r) => ({
-      ticker: r.ticker,
-      name: displayName(r.company_name, r.ticker),
-      meetingDate: r.date,
-      kind: r.kind,
-      itemCount: Number(r.item_count),
-    }));
+      order by m.meeting_date, m.ticker, m.id
+      limit ${BALLOT_PAGE_SIZE} offset ${(page - 1) * BALLOT_PAGE_SIZE}`.execute(
+      db,
+    );
+    const total = Number(counted.rows[0]?.total ?? 0);
+    return {
+      total,
+      rows: rows.rows.map((r) => ({
+        ticker: r.ticker,
+        name: displayName(r.company_name, r.ticker),
+        meetingDate: r.date,
+        kind: r.kind,
+        itemCount: Number(r.item_count),
+      })),
+    };
   });
 }
 

@@ -15,8 +15,8 @@ import { createDb } from "../app/server/db/client";
 // measure the runner rather than the queries.
 //
 // Measured 2026-12-18 on a laptop, Postgres 17.12 in Docker (medians, ms):
-// loadBallot soon 5, later 5; loadExplore 67; loadItems "climate" 4;
-// loadCompany 15; loadItem 5. No query needed an index or a rewrite.
+// loadBallot page 1 7, page 8 7; loadExplore 70; loadItems "climate" 5;
+// loadCompany 19; loadItem 6. No query needed an index or a rewrite.
 const url = (
   globalThis as { process?: { env: Record<string, string | undefined> } }
 ).process?.env.SCALE_TEST_DATABASE_URL;
@@ -34,8 +34,8 @@ describe.skipIf(!url)("page queries at S&P 500 scale", () => {
   });
 
   const loaders: [string, () => Promise<{ ok: boolean }>][] = [
-    ["loadBallot soon", () => loadBallot(db, TODAY, "soon")],
-    ["loadBallot later", () => loadBallot(db, TODAY, "later")],
+    ["loadBallot page 1", () => loadBallot(db, TODAY, 1)],
+    ["loadBallot page 8", () => loadBallot(db, TODAY, 8)],
     ["loadExplore", () => loadExplore(db, filters(""))],
     [
       "loadItems climate",

@@ -323,13 +323,6 @@ export function formatDay(d: Date): string {
 }
 
 /** Today's date in New York, as YYYY-MM-DD. */
-/** The YYYY-MM-DD date `days` after `ymd`. */
-export function addDays(ymd: string, days: number): string {
-  const d = new Date(`${ymd}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 export function newYorkToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: NY }).format(now);
 }

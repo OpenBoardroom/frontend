@@ -124,7 +124,8 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
   });
 
   it("lists upcoming meetings", async () => {
-    const rows = await value(loadBallot(db, "2099-05-03", "soon"));
+    const { rows, total } = await value(loadBallot(db, "2026-12-04", 1));
+    expect(total).toBe(1);
     expect(rows).toEqual([
       expect.objectContaining({
         ticker: "FIXT",
@@ -132,16 +133,11 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
         itemCount: 2,
       }),
     ]);
-  });
-
-  it("splits the next 30 days from later meetings", async () => {
-    // FIXT meets 2099-06-01: 29 days after May 3, 30 days after May 2.
-    const at = async (today: string, view: "soon" | "later") =>
-      (await value(loadBallot(db, today, view))).map((r) => r.ticker);
-    expect(await at("2099-05-03", "soon")).toEqual(["FIXT"]);
-    expect(await at("2099-05-03", "later")).toEqual([]);
-    expect(await at("2099-05-02", "soon")).toEqual([]);
-    expect(await at("2099-05-02", "later")).toEqual(["FIXT"]);
+    // A page past the end is empty but still counts every meeting.
+    expect(await value(loadBallot(db, "2026-12-04", 2))).toEqual({
+      rows: [],
+      total: 1,
+    });
   });
 
   it("orders Explore by the latest filing, with labels", async () => {
