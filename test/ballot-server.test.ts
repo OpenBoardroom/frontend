@@ -46,7 +46,7 @@ const refused = fakeDb(async () => {
 const loaders: [string, (db: Kysely<DB>) => Promise<{ ok: boolean }>][] = [
   ["loadCompany", (db) => loadCompany(db, "COST")],
   ["loadItem", (db) => loadItem(db, "COST", "2026-01-15", "4")],
-  ["loadBallot", (db) => loadBallot(db, "2026-12-04")],
+  ["loadBallot", (db) => loadBallot(db, "2026-12-04", 1)],
   [
     "loadExplore",
     (db) =>
@@ -152,7 +152,7 @@ describe("withDb", () => {
   it("schedules the closing when the read times out", async () => {
     vi.useFakeTimers();
     const { destroy, waitUntil, make, cf } = setup();
-    const pending = withDb(cf, (db) => loadBallot(db, "2026-12-04"), make);
+    const pending = withDb(cf, (db) => loadBallot(db, "2026-12-04", 1), make);
     await vi.advanceTimersByTimeAsync(3000);
     expect(await pending).toEqual({ ok: false, reason: "unavailable" });
     expect(destroy).toHaveBeenCalledTimes(1);

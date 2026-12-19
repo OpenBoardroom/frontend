@@ -21,7 +21,7 @@ export function BallotList({ rows }: { rows: BallotRow[] }) {
         </ul>
       )}
       <p className="muted">
-        Most S&amp;P 100 companies file in March and April.{" "}
+        Most S&amp;P 500 companies file in March and April.{" "}
         <Link to="/explore">Browse companies in Explore</Link>
       </p>
     </>

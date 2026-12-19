@@ -1,8 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BallotList } from "../app/components/BallotList";
+import { Pager } from "../app/components/Pager";
 import { SiteFooter } from "../app/components/SiteFooter";
 
 const html = (el: React.ReactElement) =>
@@ -11,7 +12,7 @@ const html = (el: React.ReactElement) =>
 it("says no meetings are scheduled, and still links Explore, when the list is empty", () => {
   const out = html(createElement(BallotList, { rows: [] }));
   expect(out).toContain("No meetings are scheduled yet.");
-  expect(out).toContain("Most S&amp;P 100 companies file in March and April.");
+  expect(out).toContain("Most S&amp;P 500 companies file in March and April.");
   expect(out).toContain('href="/explore"');
   expect(out).toContain(">Browse companies in Explore</a>");
 });
@@ -52,4 +53,33 @@ it("the footer links the correction log", () => {
   const out = html(createElement(SiteFooter));
   expect(out).toContain("<footer");
   expect(out).toMatch(/<a href="\/corrections"[^>]*>Corrections<\/a>/);
+});
+
+describe("Pager (BR-76: the whole season, 50 meetings a page)", () => {
+  const pager = (page: number, pages: number) =>
+    html(
+      createElement(Pager, {
+        page,
+        pages,
+        href: (p: number) => `/ballot?page=${p}`,
+      }),
+    );
+
+  it("shows nothing when everything fits on one page", () => {
+    expect(pager(1, 1)).toBe("");
+  });
+
+  it("links the next page from the first, with no previous link", () => {
+    const out = pager(1, 3);
+    expect(out).toContain("Page 1 of 3");
+    expect(out).toMatch(/<a href="\/ballot\?page=2"[^>]*>Next page<\/a>/);
+    expect(out).not.toContain("Previous page");
+    expect(out).toContain('aria-label="Pages"');
+  });
+
+  it("links both ways from a middle page, and only back from the last", () => {
+    expect(pager(2, 3)).toMatch(/href="\/ballot\?page=1"[^>]*>Previous page</);
+    expect(pager(2, 3)).toMatch(/href="\/ballot\?page=3"[^>]*>Next page</);
+    expect(pager(3, 3)).not.toContain("Next page");
+  });
 });

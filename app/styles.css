@@ -1088,3 +1088,12 @@ main {
   outline: 2px solid var(--ob-link);
   outline-offset: 2px;
 }
+
+/* Ballot's page links (BR-76): previous, position, next on one line. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: baseline;
+  margin: 16px 0;
+}

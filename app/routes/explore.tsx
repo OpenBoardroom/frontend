@@ -1,7 +1,8 @@
 import { data, Link, redirect } from "react-router";
+import { CompanyList } from "~/components/CompanyList";
 import { ExploreFilters } from "~/components/ExploreFilters";
 import { Unavailable } from "~/components/Unavailable";
-import { formatDate, kindLabel, newYorkToday } from "~/lib/ballot";
+import { formatDate, newYorkToday } from "~/lib/ballot";
 import {
   addKeyword,
   addMatch,
@@ -22,6 +23,9 @@ import { cloudflareContext } from "~/server/cloudflare-context";
 import type { Route } from "./+types/explore";
 
 const NO_STORE = pageHeaders(false);
+/** Companies the default listing shows (spec 2026-12-18 §5). */
+const COMPANY_LIMIT = 50;
+
 /** Shorter text would match nearly every title. */
 const MIN_SEARCH = 2;
 
@@ -84,13 +88,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     keywordsFull,
   };
   if (filters.keywords.length === 0 && filters.statuses.length === 0) {
-    const rows =
+    const matched =
       filters.companies.length === 0
         ? result.value.rows
         : result.value.rows.filter((r) =>
             filters.companies.includes(r.ticker.toUpperCase()),
           );
-    return data({ ...base, rows, items: null }, { headers });
+    // Filter first, then cap: a named company is shown wherever it ranks.
+    const rows = matched.slice(0, COMPANY_LIMIT);
+    const more = matched.length > COMPANY_LIMIT;
+    return data({ ...base, rows, more, items: null }, { headers });
   }
 
   const found = await withDb(context.get(cloudflareContext), (db) =>
@@ -102,7 +109,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       { status: 503, headers: NO_STORE },
     );
   }
-  return data({ ...base, rows: [], items: found.value }, { headers });
+  return data(
+    { ...base, rows: [], more: false, items: found.value },
+    { headers },
+  );
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
@@ -115,7 +125,7 @@ export function meta(_: Route.MetaArgs) {
     {
       name: "description",
       content:
-        "S&P 100 companies, ordered by their latest proxy or results filing. Filter by company, proposal title, status, or filing type.",
+        "S&P 500 companies (S&P 100 for 2026 meetings), ordered by their latest proxy or results filing. Filter by company, proposal title, status, or filing type.",
     },
     { property: "og:url", content: canonicalUrl("/explore") },
   ];
@@ -164,7 +174,7 @@ function ProposalResults({
 
 export default function Explore({ loaderData }: Route.ComponentProps) {
   if (loaderData.unavailable) return <Unavailable heading="Explore" />;
-  const { filters, companies, rows, items, tooShort, keywordsFull } =
+  const { filters, companies, rows, more, items, tooShort, keywordsFull } =
     loaderData;
   return (
     <main className="page">
@@ -186,18 +196,7 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
           </p>
         ) : null}
         {items ? <ProposalResults items={items} /> : null}
-        {items ? null : (
-          <ul className="explore-list">
-            {rows.map((r) => (
-              <li key={r.ticker}>
-                {r.label && `${r.label.text} · `}
-                <Link to={`/company/${r.ticker}`}>{r.name}</Link> ({r.ticker}) ·{" "}
-                {r.meetingDate.slice(0, 4)} {kindLabel(r.kind).toLowerCase()} ·{" "}
-                {r.itemCount} {r.itemCount === 1 ? "item" : "items"}
-              </li>
-            ))}
-          </ul>
-        )}
+        {items ? null : <CompanyList rows={rows} more={more} />}
       </div>
     </main>
   );

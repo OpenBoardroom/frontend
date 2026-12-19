@@ -404,7 +404,7 @@ for (const js of [true, false]) {
         row.getByRole("link", { name: /Fixture Upcoming/ }),
       ).toHaveAttribute("href", "/company/FIXT");
       await expect(
-        page.getByText("Most S&P 100 companies file in March and April."),
+        page.getByText("Most S&P 500 companies file in March and April."),
       ).toBeVisible();
       await expect(
         page
@@ -471,6 +471,19 @@ for (const js of [true, false]) {
             .getByRole("link", { name: "Corrections" }),
         ).toHaveAttribute("href", "/corrections");
       }
+    });
+
+    test("/ballot fits the seed on one page, and a page past the end goes back", async ({
+      page,
+    }) => {
+      await page.goto("/ballot?page=5");
+      await expect(page).toHaveURL(/\/ballot$/);
+      await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByRole("link", { name: /Fixture Upcoming/ }),
+      ).toBeVisible();
     });
 
     test("ballot and corrections pass axe at 360 and 1280 pixels", async ({
