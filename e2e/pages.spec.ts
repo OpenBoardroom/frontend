@@ -6,9 +6,16 @@ test("the ballot page lists upcoming meetings", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "Ballot" }),
   ).toBeVisible();
   await expect(page.getByText("This view is in development.")).toHaveCount(0);
+  // The seed's only upcoming meeting is in 2099: a later meeting, not one in
+  // the next 30 days (BR-76).
+  await expect(
+    page.getByRole("link", { name: /Fixture Upcoming/ }),
+  ).toHaveCount(0);
+  await page.goto("/ballot?later=1");
   await expect(
     page.getByRole("link", { name: /Fixture Upcoming/ }),
   ).toBeVisible();
+  await page.goto("/ballot");
   await expect(page).toHaveTitle("Ballot · OpenBoardroom");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
