@@ -13,14 +13,22 @@ import {
 import { cloudflareContext } from "~/server/cloudflare-context";
 import type { Route } from "./+types/ballot";
 
-/** Page 1 is plain /ballot, so the first page keeps one address. */
+/**
+ * Page 1 is plain /ballot, so the first page keeps one address. Ballot
+ * filters (by filing date, meeting date, engagement) are planned as more
+ * query parameters: they will need carrying through here, which the page
+ * links, the canonical URL and the past-the-end redirect all share.
+ */
 const pageHref = (page: number) =>
   page === 1 ? "/ballot" : `/ballot?page=${page}`;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  // Anything but a positive whole number means the first page.
+  // Anything but a positive whole number means the first page. A huge one is
+  // capped (it is past the end either way) to keep the query's offset sane.
   const asked = new URL(request.url).searchParams.get("page") ?? "";
-  const page = /^[1-9][0-9]{0,5}$/.test(asked) ? Number(asked) : 1;
+  const page = /^[1-9][0-9]*$/.test(asked)
+    ? Math.min(Number(asked), 1_000_000)
+    : 1;
   const result = await withDb(context.get(cloudflareContext), (db) =>
     loadBallot(db, newYorkToday(), page),
   );
@@ -48,9 +56,16 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 }
 
 export function meta({ data }: Route.MetaArgs) {
-  const canonical = canonicalUrl(pageHref(data?.page ?? 1));
+  const page = data?.page ?? 1;
+  const canonical = canonicalUrl(pageHref(page));
   return [
-    { title: "Ballot · OpenBoardroom" },
+    // Each page's own title, so tabs, history and screen readers tell them apart.
+    {
+      title:
+        page === 1
+          ? "Ballot · OpenBoardroom"
+          : `Ballot, page ${page} · OpenBoardroom`,
+    },
     {
       name: "description",
       content:

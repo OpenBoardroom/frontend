@@ -10,7 +10,7 @@ vi.mock("../app/server/ballot", async (importOriginal) => {
     loadBallot: (...args: unknown[]) => loadBallot(...args),
   };
 });
-const { loader } = await import("../app/routes/ballot");
+const { loader, meta } = await import("../app/routes/ballot");
 
 async function load(path: string) {
   loadBallot.mockResolvedValue({ ok: true, value: { rows: [], total: 120 } });
@@ -56,5 +56,27 @@ describe("Ballot loader paging", () => {
     const r = (await load("/ballot?page=9")) as Response;
     expect(r.status).toBe(302);
     expect(r.headers.get("Location")).toBe("/ballot?page=3");
+    // The last page moves as the season fills, so the redirect isn't cached.
+    expect(r.headers.get("Cache-Control")).not.toMatch(/public/);
+  });
+
+  it("sends any huge page number to the last page too", async () => {
+    const r = (await load("/ballot?page=10000000000")) as Response;
+    expect(r.status).toBe(302);
+    expect(r.headers.get("Location")).toBe("/ballot?page=3");
+  });
+});
+
+describe("Ballot page titles", () => {
+  const title = (page: number) =>
+    (
+      meta({ data: { rows: [], page, pages: 3 } } as never) as {
+        title?: string;
+      }[]
+    ).find((m) => m.title)?.title;
+
+  it("names the page after the first, so each page's title differs", () => {
+    expect(title(1)).toBe("Ballot · OpenBoardroom");
+    expect(title(2)).toBe("Ballot, page 2 · OpenBoardroom");
   });
 });
