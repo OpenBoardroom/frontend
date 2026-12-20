@@ -25,11 +25,11 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta(_: Route.MetaArgs) {
   return [
-    { title: "Corrections · OpenBoardroom" },
+    { title: "Revision History · OpenBoardroom" },
     {
       name: "description",
       content:
-        "Every correction made to a published ballot item: what changed, the value before and after, and the reason.",
+        "Every change made to a ballot item after it was published: what changed, the value before and after, and the reason.",
     },
     { property: "og:url", content: canonicalUrl("/corrections") },
   ];
@@ -41,14 +41,18 @@ export const links: Route.LinksFunction = () => [
 
 export default function Corrections({ loaderData }: Route.ComponentProps) {
   const { corrections } = loaderData;
-  if (!corrections) return <Unavailable heading="Corrections" />;
+  if (!corrections) return <Unavailable heading="Revision History" />;
   return (
     <main className="page">
       <div className="ob record">
-        <h1>Corrections</h1>
-        <p>Every correction to a published ballot item, newest first.</p>
+        <h1>Revision History</h1>
+        <p>
+          Every change made to a ballot item after it was published, newest
+          first. Each entry shows what changed, the value before and after, and
+          the reason, with its source.
+        </p>
         {corrections.length === 0 ? (
-          <p>No corrections have been published.</p>
+          <p>No published ballot item has been changed.</p>
         ) : (
           <ul className="corrections log">
             {corrections.map((c) => (

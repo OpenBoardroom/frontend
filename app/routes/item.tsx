@@ -217,7 +217,7 @@ export default function Item({ loaderData, actionData }: Route.ComponentProps) {
         />
         {corrections.length > 0 ? (
           <section aria-labelledby="own-corrections">
-            <h2 id="own-corrections">Corrections to this item</h2>
+            <h2 id="own-corrections">Revision history for this item</h2>
             <ul className="corrections">
               {corrections.map((c) => (
                 <li key={c.id}>
@@ -226,7 +226,7 @@ export default function Item({ loaderData, actionData }: Route.ComponentProps) {
               ))}
             </ul>
             <p>
-              <Link to="/corrections">All corrections</Link>
+              <Link to="/corrections">Full revision history</Link>
             </p>
           </section>
         ) : null}

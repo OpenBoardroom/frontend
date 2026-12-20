@@ -89,7 +89,7 @@ describe("ABOUT", () => {
       "An AI model will draft these summaries from the filing. Each is published with a label that says whether a person has checked it yet.",
     );
     expect(ABOUT_TEXT).toContain(
-      "Our summary prompts, style rules, and a log of every correction will be public, so anyone can check that we keep that promise.",
+      "Our summary prompts, style rules, and a revision history of every change will be public, so anyone can check that we keep that promise.",
     );
     expect(ABOUT_TEXT).toContain(
       "every change to a text a person has checked will be logged publicly, with what changed and why.",
@@ -98,8 +98,10 @@ describe("ABOUT", () => {
 
   test("says how reader reports are used", () => {
     expect(ABOUT_TEXT).toContain(
-      "Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the correction log.",
+      "Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
     );
+    expect(ABOUT_TEXT).toContain("Revision history:");
+    expect(ABOUT_TEXT).not.toContain("correction log");
     expect(ABOUT_TEXT).not.toContain("before it's published");
   });
 
