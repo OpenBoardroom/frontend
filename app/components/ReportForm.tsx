@@ -6,6 +6,7 @@ const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 type Turnstile = {
   render(el: HTMLElement, options: { sitekey: string }): string;
   reset(id?: string): void;
+  remove(id: string): void;
 };
 
 declare global {
@@ -96,14 +97,37 @@ export function ReportSection({
   const widgetId = useRef<string | undefined>(undefined);
   const part = useRef<HTMLSelectElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
+  const thanks = useRef<HTMLParagraphElement>(null);
+  // Set when the reader opens the section, so the form starts at its first field.
+  const focusOnOpen = useRef(false);
+  // The reader closed the section after a refusal: on reopening, keep their
+  // text but drop the old message and errors, so they aren't announced again.
+  const [dismissed, setDismissed] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new refusal shows again
+  useEffect(() => setDismissed(false), [result]);
 
-  // Hydration keeps whatever the reader did before it: if they already opened
-  // the section, take that as their choice so the form appears.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, after hydration
+  const toggle = (next: boolean) => {
+    if (next) focusOnOpen.current = true;
+    else if (result) setDismissed(true);
+    onToggle(next);
+  };
+
+  // Hydration keeps whatever the reader did before it (React doesn't patch the
+  // `open` attribute): if they already opened the section, take that as their
+  // choice so the form appears.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on mount
   useEffect(() => {
     const el = details.current;
-    if (el && el.open !== open) onToggle(el.open);
+    if (el && el.open !== open) toggle(el.open);
   }, []);
+
+  // After a send on this page, move focus to the thanks so it's read out. A page
+  // that loads already sent (a reload or a shared link) leaves focus alone.
+  const wasSent = useRef(sent);
+  useEffect(() => {
+    if (sent && !wasSent.current) thanks.current?.focus();
+    wasSent.current = sent;
+  }, [sent]);
 
   const showForm = ready && open && !sent && !blocked;
   useEffect(() => {
@@ -119,16 +143,22 @@ export function ReportSection({
     );
     return () => {
       cancelled = true;
-      // The form unmounts on close; a new widget renders when it reopens.
+      // The form unmounts on close; a new widget renders when it reopens, so
+      // let Turnstile drop this one.
+      if (widgetId.current !== undefined) {
+        window.turnstile?.remove(widgetId.current);
+      }
       widgetId.current = undefined;
     };
   }, [showForm, siteKey]);
 
-  // Opened by the reader: start at the first field. After a refused submission,
-  // focus stays where it was and the role="alert" messages announce the errors.
+  // Opened by the reader: start at the first field. When a refused submission
+  // opens it, focus stays where it was and the role="alert" messages announce
+  // the errors.
   useEffect(() => {
-    if (showForm && result === null) part.current?.focus();
-  }, [showForm, result]);
+    if (showForm && focusOnOpen.current) part.current?.focus();
+    focusOnOpen.current = false;
+  }, [showForm]);
 
   // A token works once, so ask for a fresh one after a refused submission.
   useEffect(() => {
@@ -137,7 +167,8 @@ export function ReportSection({
     }
   }, [result]);
 
-  const errors = result?.errors ?? {};
+  const errors = (!dismissed && result?.errors) || {};
+  const message = dismissed ? undefined : result?.message;
   const values = result?.values;
 
   return (
@@ -145,18 +176,20 @@ export function ReportSection({
       ref={details}
       className="panel report"
       open={open}
+      // A reader can open it before hydration; the sync effect above takes that.
+      suppressHydrationWarning
       onToggle={(e) => {
         // React also fires this when `open` changes from props; skip echoes.
-        if (e.currentTarget.open !== open) onToggle(e.currentTarget.open);
+        if (e.currentTarget.open !== open) toggle(e.currentTarget.open);
       }}
     >
       <summary>
         <span className="layer">Corrections?</span>
         <FlagIcon />
       </summary>
-      {!ready ? <p>Reporting needs JavaScript.</p> : null}
-      {ready && sent ? (
-        <p role="status" className="report-sent">
+      {!ready && !sent ? <p>Reporting needs JavaScript.</p> : null}
+      {sent ? (
+        <p ref={thanks} tabIndex={-1} role="status" className="report-sent">
           Thanks. A person will review this. Reports are anonymous, so we can't
           reply. Any correction will appear in the{" "}
           <Link to="/corrections">correction log</Link>.
@@ -170,9 +203,9 @@ export function ReportSection({
       ) : null}
       {showForm ? (
         <Form method="post" className="report-form">
-          {result?.message ? (
+          {message ? (
             <p role="alert" className="report-error">
-              {result.message}
+              {message}
             </p>
           ) : null}
           <p>
