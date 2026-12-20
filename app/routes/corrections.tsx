@@ -29,7 +29,7 @@ export function meta(_: Route.MetaArgs) {
     {
       name: "description",
       content:
-        "Every change made to a ballot item after it was published: what changed, the value before and after, and the reason.",
+        "Every correction made to a ballot item after it was published: what changed, the value before and after, and the reason.",
     },
     { property: "og:url", content: canonicalUrl("/corrections") },
   ];
@@ -47,12 +47,12 @@ export default function Corrections({ loaderData }: Route.ComponentProps) {
       <div className="ob record">
         <h1>Revision History</h1>
         <p>
-          Every change made to a ballot item after it was published, newest
+          Every correction made to a ballot item after it was published, newest
           first. Each entry shows what changed, the value before and after, and
-          the reason, with its source.
+          the reason.
         </p>
         {corrections.length === 0 ? (
-          <p>No published ballot item has been changed.</p>
+          <p>No published ballot item has been corrected.</p>
         ) : (
           <ul className="corrections log">
             {corrections.map((c) => (

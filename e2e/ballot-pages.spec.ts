@@ -429,12 +429,12 @@ for (const js of [true, false]) {
       ).toBeVisible();
       await expect(
         page.getByText(
-          "Every change made to a ballot item after it was published, newest first. Each entry shows what changed, the value before and after, and the reason, with its source.",
+          "Every correction made to a ballot item after it was published, newest first. Each entry shows what changed, the value before and after, and the reason.",
         ),
       ).toBeVisible();
       await expect(page.locator('meta[name="description"]')).toHaveAttribute(
         "content",
-        "Every change made to a ballot item after it was published: what changed, the value before and after, and the reason.",
+        "Every correction made to a ballot item after it was published: what changed, the value before and after, and the reason.",
       );
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         "href",

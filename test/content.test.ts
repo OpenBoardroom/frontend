@@ -89,7 +89,7 @@ describe("ABOUT", () => {
       "An AI model will draft these summaries from the filing. Each is published with a label that says whether a person has checked it yet.",
     );
     expect(ABOUT_TEXT).toContain(
-      "Our summary prompts, style rules, and a revision history of every change will be public, so anyone can check that we keep that promise.",
+      "Our summary prompts, style rules, and a revision history of every correction will be public, so anyone can check that we keep that promise.",
     );
     expect(ABOUT_TEXT).toContain(
       "every change to a text a person has checked will be logged publicly, with what changed and why.",

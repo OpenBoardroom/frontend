@@ -155,7 +155,7 @@ export const ABOUT: {
         {
           kind: "p",
           parts: [
-            "These values never shape the platform itself. Every proposal, from any side and on any issue, gets the same format, the same prominence, and the same standards for its summary. Proposals we'd personally support and proposals we'd oppose are presented identically. We never tell anyone how to vote. Our summary prompts, style rules, and a revision history of every change will be public, so anyone can check that we keep that promise.",
+            "These values never shape the platform itself. Every proposal, from any side and on any issue, gets the same format, the same prominence, and the same standards for its summary. Proposals we'd personally support and proposals we'd oppose are presented identically. We never tell anyone how to vote. Our summary prompts, style rules, and a revision history of every correction will be public, so anyone can check that we keep that promise.",
           ],
         },
       ],
