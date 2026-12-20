@@ -97,6 +97,28 @@ test("a reader sends a report and sees the confirmation", async ({ page }) => {
   await expect(page.getByLabel("What is the problem?")).toHaveCount(0);
 });
 
+test("moving to another item leaves the section closed", async ({ page }) => {
+  await page.goto(ITEM);
+  await toggle(page).click();
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+  // Client-side navigation: through the company page to item 3.
+  await page
+    .getByRole("link", { name: /^Costco/ })
+    .first()
+    .click();
+  const card = page.locator("details.item", {
+    has: page.locator('a[href="/company/COST/2026-01-15/3"]'),
+  });
+  await card.locator("summary").click();
+  await card.locator('a[href="/company/COST/2026-01-15/3"]').click();
+  await expect(page).toHaveURL(/\/company\/COST\/2026-01-15\/3$/);
+  await expect(section(page)).not.toHaveAttribute("open");
+  await expect(page.getByLabel("Which part is wrong?")).toHaveCount(0);
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveCount(
+    0,
+  );
+});
+
 test("a short report shows an alert and keeps the typed text", async ({
   page,
 }) => {
