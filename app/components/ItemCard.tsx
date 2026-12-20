@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cardResult, effectLabel, formatDate, typeLabel } from "~/lib/ballot";
 import type { ItemPage } from "~/server/ballot";
@@ -10,16 +11,19 @@ import { VoteBar } from "./VoteBar";
  * the company, date, proposal number, title, what it asks and the result,
  * over the facts and the arguments. Closed on the company page; open on the
  * item's own page, where it is a plain box so its title keeps its h1 role
- * (a heading inside <summary> loses it).
+ * (a heading inside <summary> loses it). Only the open card shows `report`,
+ * the item page's reader-report section, as its last part.
  */
 export function ItemCard({
   page,
   today,
   open = false,
+  report,
 }: {
   page: ItemPage;
   today: string;
   open?: boolean;
+  report?: ReactNode;
 }) {
   const { item, meeting } = page;
   const title = item.title ?? "";
@@ -87,6 +91,7 @@ export function ItemCard({
         corrections={page.corrections}
         context={context}
       />
+      {open ? report : null}
     </div>
   );
   if (open) {

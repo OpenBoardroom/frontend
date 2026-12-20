@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // Reader reports on item 4 (Costco, 2026-01-15). The Turnstile widget is
 // Cloudflare's always-pass test key; its script is stubbed so these tests don't
@@ -7,7 +7,10 @@ import { expect, test } from "@playwright/test";
 // to Cloudflare is real, with the always-pass test secret.
 
 const ITEM = "/company/COST/2026-01-15/4";
-const FLAG = { name: "Report a problem with this item" } as const;
+// The "Corrections?" section at the end of the item's card.
+const section = (page: Page) => page.locator("details.report");
+const toggle = (page: Page) =>
+  section(page).locator("summary", { hasText: "Corrections?" });
 
 const STUB = `window.turnstile = {
   render(el) {
@@ -27,9 +30,49 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test("the card ends with a closed Corrections? section", async ({ page }) => {
+  await page.goto(ITEM);
+  const card = page.locator(".item.open");
+  // After "The arguments", as the card's last part.
+  await expect(card.locator(".body > :last-child")).toHaveClass(/report/);
+  await expect(
+    card.locator('section[aria-label="The arguments"] ~ details.report'),
+  ).toHaveCount(1);
+  await expect(section(page)).not.toHaveAttribute("open");
+  await expect(toggle(page)).toBeVisible();
+  await expect(page.getByLabel("Which part is wrong?")).toHaveCount(0);
+  // Nothing in the meta line is a control any more.
+  const meta = page.locator("p.muted", { hasText: /Item 4 of \d+/ });
+  await expect(meta.getByRole("button")).toHaveCount(0);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test("opening it shows the form and focuses the first field", async ({
+  page,
+}) => {
+  await page.goto(ITEM);
+  await toggle(page).click();
+  await expect(section(page)).toHaveAttribute("open");
+  const part = page.getByLabel("Which part is wrong?");
+  await expect(part).toBeFocused();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+  await toggle(page).click();
+  await expect(section(page)).not.toHaveAttribute("open");
+  await expect(part).toHaveCount(0);
+});
+
+test("the keyboard opens it too", async ({ page }) => {
+  await page.goto(ITEM);
+  await toggle(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+});
+
 test("a reader sends a report and sees the confirmation", async ({ page }) => {
   await page.goto(ITEM);
-  await page.getByRole("button", FLAG).click();
+  await toggle(page).click();
   await page
     .getByLabel("Which part is wrong?")
     .selectOption({ label: "Board's argument" });
@@ -38,63 +81,49 @@ test("a reader sends a report and sees the confirmation", async ({ page }) => {
     .fill("The board's statement is not in the proxy.");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page).toHaveURL(/\?reported=1$/);
-  await expect(
-    page.getByText(
-      "Thanks. A person will review this. Reports are anonymous, so we can't reply. Any correction will appear in the correction log.",
-    ),
-  ).toBeVisible();
+  await expect(section(page)).toHaveAttribute("open");
+  const thanks = section(page).getByText(
+    "Thanks. A person will review this. Reports are anonymous, so we can't reply. Any correction will appear in the correction log.",
+  );
+  await expect(thanks).toBeVisible();
   await expect(
     page.getByRole("link", { name: "correction log" }),
   ).toHaveAttribute("href", "/corrections");
-  // The sent form closes: its token is spent, so it can't be sent twice.
-  await expect(page.getByRole("button", FLAG)).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
+  // The sent form's token is spent, so the form isn't offered again.
+  await expect(page.getByLabel("What is the problem?")).toHaveCount(0);
+  await toggle(page).click();
+  await toggle(page).click();
+  await expect(thanks).toBeVisible();
   await expect(page.getByLabel("What is the problem?")).toHaveCount(0);
 });
 
-test("the flag sits on the item's meta line and opens the form under it", async ({
-  page,
-}) => {
+test("moving to another item leaves the section closed", async ({ page }) => {
   await page.goto(ITEM);
-  const meta = page.locator("p.muted", { hasText: /Item 4 of \d+/ });
-  const flag = meta.getByRole("button", FLAG);
-  await expect(flag).toBeVisible();
-  await expect(flag).toHaveAttribute("aria-expanded", "false");
+  await toggle(page).click();
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+  // Client-side navigation: through the company page to item 3.
+  await page
+    .getByRole("link", { name: /^Costco/ })
+    .first()
+    .click();
+  const card = page.locator("details.item", {
+    has: page.locator('a[href="/company/COST/2026-01-15/3"]'),
+  });
+  await card.locator("summary").click();
+  await card.locator('a[href="/company/COST/2026-01-15/3"]').click();
+  await expect(page).toHaveURL(/\/company\/COST\/2026-01-15\/3$/);
+  await expect(section(page)).not.toHaveAttribute("open");
   await expect(page.getByLabel("Which part is wrong?")).toHaveCount(0);
-  await flag.click();
-  await expect(flag).toHaveAttribute("aria-expanded", "true");
-  const part = page.getByLabel("Which part is wrong?");
-  await expect(part).toBeFocused();
-  // Directly under the meta line, above the item's title.
-  const metaBox = await meta.boundingBox();
-  const partBox = await part.boundingBox();
-  const title = await page.getByRole("heading", { level: 1 }).boundingBox();
-  expect(partBox?.y ?? 0).toBeGreaterThan(metaBox?.y ?? 0);
-  expect(partBox?.y ?? 0).toBeLessThan(title?.y ?? 0);
-  const results = await new AxeBuilder({ page }).analyze();
-  expect(results.violations).toEqual([]);
-  await flag.click();
-  await expect(flag).toHaveAttribute("aria-expanded", "false");
-  await expect(part).toHaveCount(0);
-});
-
-test("nothing about reporting is left at the bottom of the page", async ({
-  page,
-}) => {
-  await page.goto(ITEM);
-  await expect(page.getByText("Report a problem", { exact: true })).toHaveCount(
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveCount(
     0,
   );
-  await expect(page.locator("noscript")).toHaveCount(0);
 });
 
 test("a short report shows an alert and keeps the typed text", async ({
   page,
 }) => {
   await page.goto(ITEM);
-  await page.getByRole("button", FLAG).click();
+  await toggle(page).click();
   await page
     .getByLabel("Which part is wrong?")
     .selectOption({ label: "Summary" });
@@ -103,6 +132,7 @@ test("a short report shows an alert and keeps the typed text", async ({
   await expect(page.getByRole("alert")).toContainText(
     "Describe the problem in 10 to 2,000 characters.",
   );
+  await expect(section(page)).toHaveAttribute("open");
   await expect(page.getByLabel("What is the problem?")).toHaveValue("short");
   await expect(page.getByLabel("Which part is wrong?")).toHaveValue("summary");
   const results = await new AxeBuilder({ page }).analyze();
@@ -112,9 +142,14 @@ test("a short report shows an alert and keeps the typed text", async ({
 test.describe("JavaScript off", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("shows no flag, no form and no note", async ({ page }) => {
+  test("the section says reporting needs JavaScript", async ({ page }) => {
     await page.goto(ITEM);
-    await expect(page.getByRole("button", FLAG)).toHaveCount(0);
+    await expect(section(page)).not.toHaveAttribute("open");
+    await toggle(page).click();
+    await expect(section(page)).toHaveAttribute("open");
+    await expect(
+      section(page).getByText("Reporting needs JavaScript.", { exact: true }),
+    ).toBeVisible();
     await expect(page.locator("form.report-form")).toHaveCount(0);
     await expect(page.getByRole("textbox")).toHaveCount(0);
     await expect(page.locator("noscript")).toHaveCount(0);
