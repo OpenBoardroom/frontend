@@ -281,7 +281,7 @@ test("opening before the scripts load still ends with the form", async ({
     section(page).getByText("Reporting needs JavaScript."),
   ).toBeVisible();
   release();
-  await expect(page.getByLabel("Which part is wrong?")).toBeVisible();
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
   await expect(section(page)).toHaveAttribute("open");
 });
 

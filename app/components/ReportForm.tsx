@@ -107,8 +107,8 @@ export function ReportSection({
   useEffect(() => setDismissed(false), [result]);
 
   const toggle = (next: boolean) => {
-    if (next) focusOnOpen.current = true;
-    else if (result) setDismissed(true);
+    focusOnOpen.current = next;
+    if (!next && result) setDismissed(true);
     onToggle(next);
   };
 
@@ -155,8 +155,10 @@ export function ReportSection({
   // Opened by the reader: start at the first field. When a refused submission
   // opens it, focus stays where it was and the role="alert" messages announce
   // the errors.
+  // The flag waits for the form: opened before hydration, it shows a render later.
   useEffect(() => {
-    if (showForm && focusOnOpen.current) part.current?.focus();
+    if (!showForm) return;
+    if (focusOnOpen.current) part.current?.focus();
     focusOnOpen.current = false;
   }, [showForm]);
 
