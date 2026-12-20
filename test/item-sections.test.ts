@@ -266,4 +266,26 @@ describe("ItemCard", () => {
     expect(out).toContain('aria-label="The arguments"');
     expect(out).not.toContain("Open this item’s page");
   });
+
+  it("renders the report slot last in the open card only", () => {
+    const report = createElement("details", { className: "report" });
+    const open = html(
+      createElement(ItemCard, {
+        page: fixturePage(),
+        today: TODAY,
+        open: true,
+        report,
+      }),
+    );
+    const slot = open.indexOf('<details class="report">');
+    expect(slot).toBeGreaterThan(open.indexOf('aria-label="The arguments"'));
+    // Last in the body: only the body's and the card's closing tags follow.
+    expect(open.slice(slot)).toBe(
+      '<details class="report"></details></div></div>',
+    );
+    const closed = html(
+      createElement(ItemCard, { page: fixturePage(), today: TODAY, report }),
+    );
+    expect(closed).not.toContain('class="report"');
+  });
 });
