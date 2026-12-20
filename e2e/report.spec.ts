@@ -151,6 +151,7 @@ test.describe("JavaScript off", () => {
     await page.goto(`${ITEM}?reported=1`);
     await expect(section(page)).toHaveAttribute("open");
     await expect(section(page).getByRole("status")).toContainText("Thanks.");
+    await expect(toggle(page).locator("svg.report-check")).toHaveCount(1);
     await expect(
       section(page).getByText("Reporting needs JavaScript."),
     ).toHaveCount(0);
@@ -241,8 +242,12 @@ test("reopening after a refusal starts at the first field with the text kept and
   await expect(page.getByLabel("What is the problem?")).toHaveValue("short");
 });
 
-test("after a send, focus moves to the thanks", async ({ page }) => {
+test("after a send, focus moves to the thanks and the flag becomes a check", async ({
+  page,
+}) => {
   await page.goto(ITEM);
+  await expect(toggle(page).locator("svg.report-flag")).toHaveCount(1);
+  await expect(toggle(page).locator("svg.report-check")).toHaveCount(0);
   await toggle(page).click();
   await page
     .getByLabel("Which part is wrong?")
@@ -253,6 +258,8 @@ test("after a send, focus moves to the thanks", async ({ page }) => {
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page).toHaveURL(/\?reported=1$/);
   await expect(section(page).getByRole("status")).toBeFocused();
+  await expect(toggle(page).locator("svg.report-check")).toHaveCount(1);
+  await expect(toggle(page).locator("svg.report-flag")).toHaveCount(0);
 });
 
 test("a fresh load of a sent page shows the thanks without moving focus", async ({

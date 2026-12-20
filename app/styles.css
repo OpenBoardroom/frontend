@@ -1029,13 +1029,14 @@ main {
   margin: 0;
 }
 
-.report-flag {
+.report-flag,
+.report-check {
   color: var(--ob-muted);
   font-size: 1.1em;
 }
 
-.ob details.report > summary:hover .report-flag,
-.ob details.report[open] > summary .report-flag {
+.ob details.report > summary:hover svg,
+.ob details.report[open] > summary svg {
   color: var(--ob-link);
 }
 

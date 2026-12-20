@@ -48,10 +48,11 @@ function useHydrated(): boolean {
   return hydrated;
 }
 
-function FlagIcon() {
+/** The section's indicator: a flag, or a check once a report is sent. */
+function StateIcon({ sent }: { sent: boolean }) {
   return (
     <svg
-      className="report-flag"
+      className={sent ? "report-check" : "report-flag"}
       aria-hidden="true"
       focusable="false"
       viewBox="0 0 16 16"
@@ -59,7 +60,11 @@ function FlagIcon() {
       height="1em"
     >
       <path
-        d="M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"
+        d={
+          sent
+            ? "M2.5 8.5l3.5 3.5 7.5-8"
+            : "M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"
+        }
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
@@ -72,8 +77,9 @@ function FlagIcon() {
 
 /**
  * "Corrections?", the last section of an item page's card: closed by default,
- * with the report flag where other sections show an arrow. Opened, it shows the
- * confirmation once a report is sent, otherwise the form. The Turnstile script
+ * with the report flag where other sections show an arrow, and a check once a
+ * report is sent. Opened, it shows the confirmation after a send, otherwise the
+ * form. The Turnstile script
  * loads only then. Before hydration (or without JavaScript) it can only say that
  * reporting needs JavaScript. Reader text comes back only as plain field values.
  */
@@ -187,7 +193,7 @@ export function ReportSection({
     >
       <summary>
         <span className="layer">Corrections?</span>
-        <FlagIcon />
+        <StateIcon sent={sent} />
       </summary>
       {!ready && !sent ? <p>Reporting needs JavaScript.</p> : null}
       {sent ? (
