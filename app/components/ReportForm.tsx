@@ -40,76 +40,72 @@ function loadTurnstile(): Promise<Turnstile> {
   });
 }
 
-/** Renders only after hydration: Turnstile needs JavaScript, so without it there's no flag. */
+/** True after hydration: Turnstile needs JavaScript, so the form waits for it. */
 function useHydrated(): boolean {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   return hydrated;
 }
 
-/** The flag beside "Item x of y" that opens and closes the report panel. */
-export function ReportFlag({
-  open,
-  onToggle,
-}: {
-  open: boolean;
-  onToggle: () => void;
-}) {
-  if (!useHydrated()) return null;
+function FlagIcon() {
   return (
-    <button
-      type="button"
+    <svg
       className="report-flag"
-      aria-label="Report a problem with this item"
-      title="Report a problem with this item"
-      aria-expanded={open}
-      aria-controls="report-panel"
-      onClick={onToggle}
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 16 16"
+      width="1em"
+      height="1em"
     >
-      <svg
-        aria-hidden="true"
-        focusable="false"
-        viewBox="0 0 16 16"
-        width="1em"
-        height="1em"
-      >
-        <path
-          d="M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
+      <path
+        d="M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
 /**
- * The report panel under an item page's meta line, opened by `ReportFlag`.
- * It exists only after hydration, and the Turnstile script loads only once
- * it opens. Reader text comes back only as plain field values.
+ * "Corrections?", the last section of an item page's card: closed by default,
+ * with the report flag where other sections show an arrow. Opened, it shows the
+ * confirmation once a report is sent, otherwise the form. The Turnstile script
+ * loads only then. Before hydration (or without JavaScript) it can only say that
+ * reporting needs JavaScript. Reader text comes back only as plain field values.
  */
-export function ReportForm({
+export function ReportSection({
   siteKey,
   sent,
   result,
   open,
+  onToggle,
 }: {
   siteKey: string;
   sent: boolean;
   result: ReportResult;
-  /** Shown because the flag opened it, or a refused submission kept it open. */
+  /** Opened by the reader, or by a sent or refused submission. */
   open: boolean;
+  onToggle: (open: boolean) => void;
 }) {
   const ready = useHydrated();
   const [blocked, setBlocked] = useState(false);
   const widget = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
   const part = useRef<HTMLSelectElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
 
-  const showForm = ready && open && !blocked;
+  // Hydration keeps whatever the reader did before it: if they already opened
+  // the section, take that as their choice so the form appears.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, after hydration
+  useEffect(() => {
+    const el = details.current;
+    if (el && el.open !== open) onToggle(el.open);
+  }, []);
+
+  const showForm = ready && open && !sent && !blocked;
   useEffect(() => {
     if (!showForm || !widget.current) return;
     let cancelled = false;
@@ -123,12 +119,12 @@ export function ReportForm({
     );
     return () => {
       cancelled = true;
-      // The panel unmounts on close; a new widget renders when it reopens.
+      // The form unmounts on close; a new widget renders when it reopens.
       widgetId.current = undefined;
     };
   }, [showForm, siteKey]);
 
-  // Opened by the flag: start at the first field. After a refused submission,
+  // Opened by the reader: start at the first field. After a refused submission,
   // focus stays where it was and the role="alert" messages announce the errors.
   useEffect(() => {
     if (showForm && result === null) part.current?.focus();
@@ -144,17 +140,29 @@ export function ReportForm({
   const errors = result?.errors ?? {};
   const values = result?.values;
 
-  if (!sent && !(ready && open)) return null;
   return (
-    <section className="report" id="report-panel" aria-label="Reader reports">
-      {sent ? (
+    <details
+      ref={details}
+      className="panel report"
+      open={open}
+      onToggle={(e) => {
+        // React also fires this when `open` changes from props; skip echoes.
+        if (e.currentTarget.open !== open) onToggle(e.currentTarget.open);
+      }}
+    >
+      <summary>
+        <span className="layer">Corrections?</span>
+        <FlagIcon />
+      </summary>
+      {!ready ? <p>Reporting needs JavaScript.</p> : null}
+      {ready && sent ? (
         <p role="status" className="report-sent">
           Thanks. A person will review this. Reports are anonymous, so we can't
           reply. Any correction will appear in the{" "}
           <Link to="/corrections">correction log</Link>.
         </p>
       ) : null}
-      {blocked && open ? (
+      {ready && blocked && !sent ? (
         <p className="muted">
           The anti-spam check couldn't load, so reporting isn't available right
           now.
@@ -263,6 +271,6 @@ export function ReportForm({
           </p>
         </Form>
       ) : null}
-    </section>
+    </details>
   );
 }
