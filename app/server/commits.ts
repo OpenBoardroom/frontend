@@ -7,8 +7,7 @@ export type Commit = {
   date: string;
 };
 export type CommitFeed =
-  | { status: "ok"; commits: Commit[] }
-  | { status: "unavailable" };
+  { status: "ok"; commits: Commit[] } | { status: "unavailable" };
 
 export const FEED_REPOS = ["frontend", "backend"] as const;
 export const GITHUB_API = "https://api.github.com";

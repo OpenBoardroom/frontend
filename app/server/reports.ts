@@ -15,10 +15,7 @@ export type ReportDB = {
 // logs or stores the client key or the reader's text.
 
 export type ReportPart =
-  | "summary"
-  | "proponent_argument"
-  | "board_argument"
-  | "facts";
+  "summary" | "proponent_argument" | "board_argument" | "facts";
 
 export type ReportInput = {
   itemId: number;

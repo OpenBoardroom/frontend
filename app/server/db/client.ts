@@ -8,8 +8,7 @@ import type { DB } from "./schema";
  * never as an error, and never show stale numbers as current (spec BR-47).
  */
 export type DbResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; reason: "unavailable" };
+  { ok: true; value: T } | { ok: false; reason: "unavailable" };
 
 /** Raised when a read takes longer than its timeout. */
 export class DatabaseTimeout extends Error {
