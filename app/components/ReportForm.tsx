@@ -6,6 +6,7 @@ const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 type Turnstile = {
   render(el: HTMLElement, options: { sitekey: string }): string;
   reset(id?: string): void;
+  remove(id: string): void;
 };
 
 declare global {
@@ -47,10 +48,11 @@ function useHydrated(): boolean {
   return hydrated;
 }
 
-function FlagIcon() {
+/** The section's indicator: a flag, or a check once a report is sent. */
+function StateIcon({ sent }: { sent: boolean }) {
   return (
     <svg
-      className="report-flag"
+      className={sent ? "report-check" : "report-flag"}
       aria-hidden="true"
       focusable="false"
       viewBox="0 0 16 16"
@@ -58,7 +60,11 @@ function FlagIcon() {
       height="1em"
     >
       <path
-        d="M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"
+        d={
+          sent
+            ? "M2.5 8.5l3.5 3.5 7.5-8"
+            : "M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"
+        }
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
@@ -71,8 +77,9 @@ function FlagIcon() {
 
 /**
  * "Corrections?", the last section of an item page's card: closed by default,
- * with the report flag where other sections show an arrow. Opened, it shows the
- * confirmation once a report is sent, otherwise the form. The Turnstile script
+ * with the report flag where other sections show an arrow, and a check once a
+ * report is sent. Opened, it shows the confirmation after a send, otherwise the
+ * form. The Turnstile script
  * loads only then. Before hydration (or without JavaScript) it can only say that
  * reporting needs JavaScript. Reader text comes back only as plain field values.
  */
@@ -82,6 +89,7 @@ export function ReportSection({
   result,
   open,
   onToggle,
+  visit,
 }: {
   siteKey: string;
   sent: boolean;
@@ -89,6 +97,8 @@ export function ReportSection({
   /** Opened by the reader, or by a sent or refused submission. */
   open: boolean;
   onToggle: (open: boolean) => void;
+  /** The current location's key: each send, refusal or move is a new visit. */
+  visit: string;
 }) {
   const ready = useHydrated();
   const [blocked, setBlocked] = useState(false);
@@ -96,16 +106,46 @@ export function ReportSection({
   const widgetId = useRef<string | undefined>(undefined);
   const part = useRef<HTMLSelectElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
+  const thanks = useRef<HTMLParagraphElement>(null);
+  // Set when the reader opens the section, so the form starts at its first field.
+  const focusOnOpen = useRef(false);
+  // The reader closed the section after a refusal: on reopening, keep their
+  // text but drop the old message and errors, so they aren't announced again.
+  const [dismissed, setDismissed] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new refusal shows again
+  useEffect(() => setDismissed(false), [result]);
 
-  // Hydration keeps whatever the reader did before it: if they already opened
-  // the section, take that as their choice so the form appears.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, after hydration
+  const toggle = (next: boolean) => {
+    focusOnOpen.current = next;
+    if (!next && result) setDismissed(true);
+    onToggle(next);
+  };
+
+  // Hydration keeps whatever the reader did before it (React doesn't patch the
+  // `open` attribute): if they already opened the section, take that as their
+  // choice so the form appears.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on mount
   useEffect(() => {
     const el = details.current;
-    if (el && el.open !== open) onToggle(el.open);
+    if (el && el.open !== open) toggle(el.open);
   }, []);
 
-  const showForm = ready && open && !sent && !blocked;
+  // "File another correction" holds for the visit it was clicked on, so the
+  // next send (a new visit) shows the thanks again.
+  const [anotherAt, setAnotherAt] = useState<string | null>(null);
+  // Sent, and not since asked for another form or refused a second report.
+  const thanked = sent && anotherAt !== visit && result === null;
+
+  // After a send on this page, move focus to the thanks so it's read out. A page
+  // that loads already sent (a reload or a shared link) leaves focus alone.
+  const lastVisit = useRef(visit);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new visit only
+  useEffect(() => {
+    if (visit !== lastVisit.current && thanked) thanks.current?.focus();
+    lastVisit.current = visit;
+  }, [visit]);
+
+  const showForm = ready && open && !thanked && !blocked;
   useEffect(() => {
     if (!showForm || !widget.current) return;
     let cancelled = false;
@@ -119,16 +159,24 @@ export function ReportSection({
     );
     return () => {
       cancelled = true;
-      // The form unmounts on close; a new widget renders when it reopens.
+      // The form unmounts on close; a new widget renders when it reopens, so
+      // let Turnstile drop this one.
+      if (widgetId.current !== undefined) {
+        window.turnstile?.remove(widgetId.current);
+      }
       widgetId.current = undefined;
     };
   }, [showForm, siteKey]);
 
-  // Opened by the reader: start at the first field. After a refused submission,
-  // focus stays where it was and the role="alert" messages announce the errors.
+  // Opened by the reader: start at the first field. When a refused submission
+  // opens it, focus stays where it was and the role="alert" messages announce
+  // the errors.
+  // The flag waits for the form: opened before hydration, it shows a render later.
   useEffect(() => {
-    if (showForm && result === null) part.current?.focus();
-  }, [showForm, result]);
+    if (!showForm) return;
+    if (focusOnOpen.current) part.current?.focus();
+    focusOnOpen.current = false;
+  }, [showForm]);
 
   // A token works once, so ask for a fresh one after a refused submission.
   useEffect(() => {
@@ -137,7 +185,8 @@ export function ReportSection({
     }
   }, [result]);
 
-  const errors = result?.errors ?? {};
+  const errors = (!dismissed && result?.errors) || {};
+  const message = dismissed ? undefined : result?.message;
   const values = result?.values;
 
   return (
@@ -145,24 +194,40 @@ export function ReportSection({
       ref={details}
       className="panel report"
       open={open}
+      // A reader can open it before hydration; the sync effect above takes that.
+      suppressHydrationWarning
       onToggle={(e) => {
         // React also fires this when `open` changes from props; skip echoes.
-        if (e.currentTarget.open !== open) onToggle(e.currentTarget.open);
+        if (e.currentTarget.open !== open) toggle(e.currentTarget.open);
       }}
     >
       <summary>
         <span className="layer">Corrections?</span>
-        <FlagIcon />
+        <StateIcon sent={thanked} />
       </summary>
-      {!ready ? <p>Reporting needs JavaScript.</p> : null}
-      {ready && sent ? (
-        <p role="status" className="report-sent">
+      {!ready && !thanked ? <p>Reporting needs JavaScript.</p> : null}
+      {thanked ? (
+        <p ref={thanks} tabIndex={-1} role="status" className="report-sent">
           Thanks. A person will review this. Reports are anonymous, so we can't
           reply. Any correction will appear in the{" "}
-          <Link to="/corrections">correction log</Link>.
+          <Link to="/corrections">revision history</Link>.
         </p>
       ) : null}
-      {ready && blocked && !sent ? (
+      {thanked && ready ? (
+        <p>
+          <button
+            type="button"
+            className="report-button"
+            onClick={() => {
+              focusOnOpen.current = true;
+              setAnotherAt(visit);
+            }}
+          >
+            File another correction
+          </button>
+        </p>
+      ) : null}
+      {ready && blocked && !thanked ? (
         <p className="muted">
           The anti-spam check couldn't load, so reporting isn't available right
           now.
@@ -170,9 +235,9 @@ export function ReportSection({
       ) : null}
       {showForm ? (
         <Form method="post" className="report-form">
-          {result?.message ? (
+          {message ? (
             <p role="alert" className="report-error">
-              {result.message}
+              {message}
             </p>
           ) : null}
           <p>

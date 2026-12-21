@@ -155,7 +155,7 @@ export const ABOUT: {
         {
           kind: "p",
           parts: [
-            "These values never shape the platform itself. Every proposal, from any side and on any issue, gets the same format, the same prominence, and the same standards for its summary. Proposals we'd personally support and proposals we'd oppose are presented identically. We never tell anyone how to vote. Our summary prompts, style rules, and a log of every correction will be public, so anyone can check that we keep that promise.",
+            "These values never shape the platform itself. Every proposal, from any side and on any issue, gets the same format, the same prominence, and the same standards for its summary. Proposals we'd personally support and proposals we'd oppose are presented identically. We never tell anyone how to vote. Our summary prompts, style rules, and a revision history of every correction will be public, so anyone can check that we keep that promise.",
           ],
         },
       ],
@@ -194,8 +194,8 @@ export const ABOUT: {
               " our summaries are free to read and to reuse for news, research, and teaching, under a Creative Commons license (CC BY-NC-SA 4.0) with an added permission for those uses.",
             ],
             [
-              strong("Corrections:"),
-              " every change to a text a person has checked will be logged publicly, with what changed and why. Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the correction log.",
+              strong("Revision history:"),
+              " every change to a text a person has checked will be logged publicly, with what changed and why. Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
             ],
           ],
         },
