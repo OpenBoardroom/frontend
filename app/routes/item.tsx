@@ -215,6 +215,7 @@ export default function Item({ loaderData, actionData }: Route.ComponentProps) {
               result={actionData ?? null}
               open={open}
               onToggle={(next) => setReporting({ key, open: next })}
+              visit={key}
             />
           }
         />

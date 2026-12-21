@@ -89,6 +89,7 @@ export function ReportSection({
   result,
   open,
   onToggle,
+  visit,
 }: {
   siteKey: string;
   sent: boolean;
@@ -96,6 +97,8 @@ export function ReportSection({
   /** Opened by the reader, or by a sent or refused submission. */
   open: boolean;
   onToggle: (open: boolean) => void;
+  /** The current location's key: each send, refusal or move is a new visit. */
+  visit: string;
 }) {
   const ready = useHydrated();
   const [blocked, setBlocked] = useState(false);
@@ -127,15 +130,22 @@ export function ReportSection({
     if (el && el.open !== open) toggle(el.open);
   }, []);
 
+  // "File another correction" holds for the visit it was clicked on, so the
+  // next send (a new visit) shows the thanks again.
+  const [anotherAt, setAnotherAt] = useState<string | null>(null);
+  // Sent, and not since asked for another form or refused a second report.
+  const thanked = sent && anotherAt !== visit && result === null;
+
   // After a send on this page, move focus to the thanks so it's read out. A page
   // that loads already sent (a reload or a shared link) leaves focus alone.
-  const wasSent = useRef(sent);
+  const lastVisit = useRef(visit);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new visit only
   useEffect(() => {
-    if (sent && !wasSent.current) thanks.current?.focus();
-    wasSent.current = sent;
-  }, [sent]);
+    if (visit !== lastVisit.current && thanked) thanks.current?.focus();
+    lastVisit.current = visit;
+  }, [visit]);
 
-  const showForm = ready && open && !sent && !blocked;
+  const showForm = ready && open && !thanked && !blocked;
   useEffect(() => {
     if (!showForm || !widget.current) return;
     let cancelled = false;
@@ -193,17 +203,33 @@ export function ReportSection({
     >
       <summary>
         <span className="layer">Corrections?</span>
-        <StateIcon sent={sent} />
+        <StateIcon sent={thanked} />
       </summary>
-      {!ready && !sent ? <p>Reporting needs JavaScript.</p> : null}
-      {sent ? (
-        <p ref={thanks} tabIndex={-1} role="status" className="report-sent">
-          Thanks. A person will review this. Reports are anonymous, so we can't
-          reply. Any correction will appear in the{" "}
-          <Link to="/corrections">correction log</Link>.
-        </p>
+      {!ready && !thanked ? <p>Reporting needs JavaScript.</p> : null}
+      {thanked ? (
+        <>
+          <p ref={thanks} tabIndex={-1} role="status" className="report-sent">
+            Thanks. A person will review this. Reports are anonymous, so we
+            can't reply. Any correction will appear in the{" "}
+            <Link to="/corrections">correction log</Link>.
+          </p>
+          {ready ? (
+            <p>
+              <button
+                type="button"
+                className="report-button"
+                onClick={() => {
+                  focusOnOpen.current = true;
+                  setAnotherAt(visit);
+                }}
+              >
+                File another correction
+              </button>
+            </p>
+          ) : null}
+        </>
       ) : null}
-      {ready && blocked && !sent ? (
+      {ready && blocked && !thanked ? (
         <p className="muted">
           The anti-spam check couldn't load, so reporting isn't available right
           now.
