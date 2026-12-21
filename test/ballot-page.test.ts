@@ -49,10 +49,10 @@ it("lists each meeting with its date, company link, kind, and item count", () =>
   expect(out).toContain("1 item<");
 });
 
-it("the footer links the correction log", () => {
+it("the footer links the revision history", () => {
   const out = html(createElement(SiteFooter));
   expect(out).toContain("<footer");
-  expect(out).toMatch(/<a href="\/corrections"[^>]*>Corrections<\/a>/);
+  expect(out).toMatch(/<a href="\/corrections"[^>]*>Revision History<\/a>/);
 });
 
 describe("Pager (BR-76: the whole season, 50 meetings a page)", () => {

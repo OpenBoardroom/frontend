@@ -97,8 +97,11 @@ for (const js of [true, false]) {
         facts(page).getByRole("row", { name: /^Submitted by National Center/ }),
       ).toContainText("Corrected Dec 1, 2026 · proxy");
       const own = page.getByRole("region", {
-        name: "Corrections to this item",
+        name: "Revision history for this item",
       });
+      await expect(
+        own.getByRole("link", { name: "Full revision history" }),
+      ).toHaveAttribute("href", "/corrections");
       await expect(own.getByText("Submitted by")).toBeVisible();
       await expect(own.getByText("(none)")).toBeVisible();
       await expect(own.getByText("National Center for Public")).toBeVisible();
@@ -420,7 +423,19 @@ for (const js of [true, false]) {
       expect(response?.headers()["cache-control"]).toBe(
         "public, max-age=60, s-maxage=300",
       );
-      await expect(page).toHaveTitle("Corrections · OpenBoardroom");
+      await expect(page).toHaveTitle("Revision History · OpenBoardroom");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Revision History" }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          "Every correction made to a ballot item after it was published, newest first. Each entry shows what changed, the value before and after, and the reason.",
+        ),
+      ).toBeVisible();
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+        "content",
+        "Every correction made to a ballot item after it was published: what changed, the value before and after, and the reason.",
+      );
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         "href",
         "https://openboardroom.org/corrections",
@@ -460,7 +475,7 @@ for (const js of [true, false]) {
       ).toHaveCount(1);
     });
 
-    test("every page has a Corrections link in the footer", async ({
+    test("every page has a Revision History link in the footer", async ({
       page,
     }) => {
       for (const path of ["/", "/ballot", "/corrections", "/company/AAPL"]) {
@@ -468,7 +483,7 @@ for (const js of [true, false]) {
         await expect(
           page
             .getByRole("contentinfo")
-            .getByRole("link", { name: "Corrections" }),
+            .getByRole("link", { name: "Revision History" }),
         ).toHaveAttribute("href", "/corrections");
       }
     });

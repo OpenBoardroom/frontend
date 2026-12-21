@@ -210,7 +210,7 @@ export function ReportSection({
         <p ref={thanks} tabIndex={-1} role="status" className="report-sent">
           Thanks. A person will review this. Reports are anonymous, so we can't
           reply. Any correction will appear in the{" "}
-          <Link to="/corrections">correction log</Link>.
+          <Link to="/corrections">revision history</Link>.
         </p>
       ) : null}
       {thanked && ready ? (

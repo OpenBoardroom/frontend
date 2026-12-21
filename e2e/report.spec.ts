@@ -87,11 +87,11 @@ test("a reader sends a report and sees the confirmation", async ({ page }) => {
   await expect(page).toHaveURL(/\?reported=1$/);
   await expect(section(page)).toHaveAttribute("open");
   const thanks = section(page).getByText(
-    "Thanks. A person will review this. Reports are anonymous, so we can't reply. Any correction will appear in the correction log.",
+    "Thanks. A person will review this. Reports are anonymous, so we can't reply. Any correction will appear in the revision history.",
   );
   await expect(thanks).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "correction log" }),
+    section(page).getByRole("link", { name: "revision history" }),
   ).toHaveAttribute("href", "/corrections");
   // The sent form's token is spent, so the form isn't offered again.
   await expect(page.getByLabel("What is the problem?")).toHaveCount(0);
