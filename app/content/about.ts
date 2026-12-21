@@ -24,8 +24,7 @@ export type Inline =
   | { text: string; strong: true }
   | { text: string; em: true };
 export type Block =
-  | { kind: "p"; parts: Inline[] }
-  | { kind: "ol" | "ul"; items: Inline[][] };
+  { kind: "p"; parts: Inline[] } | { kind: "ol" | "ul"; items: Inline[][] };
 export type Section = { id: string; heading: string; blocks: Block[] };
 export type Source = { n: number; text: string; href: string };
 

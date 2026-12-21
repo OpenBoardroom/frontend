@@ -116,9 +116,7 @@ export function resultLine(r: VoteResult): {
  * text is approved yet. Only "none" may be shown as "posted no comment".
  */
 export type Side =
-  | { state: "text"; text: Text }
-  | { state: "none" }
-  | { state: "pending" };
+  { state: "text"; text: Text } | { state: "none" } | { state: "pending" };
 export type Who = "proponent" | "board";
 
 export function sidePlaceholder(who: Who, state: "none" | "pending"): string {
