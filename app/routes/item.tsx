@@ -1,5 +1,5 @@
 import type { Kysely } from "kysely";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   data,
   Link,
@@ -176,19 +176,21 @@ export function meta({ data, params }: Route.MetaArgs) {
 export default function Item({ loaderData, actionData }: Route.ComponentProps) {
   const { page, today, siteKey } = loaderData;
   const [search] = useSearchParams();
-  // Null until the reader opens or closes "Corrections?": a sent or refused
-  // submission comes back with it open, and the reader can still close it.
-  const [reporting, setReporting] = useState<boolean | null>(null);
   const failed = actionData != null;
   const sent = search.get("reported") === "1";
-  const { pathname } = useLocation();
-  // The route stays mounted across a send and between items, so go back to the
-  // default then: a sent form's Turnstile token is spent.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on these changes
-  useEffect(() => setReporting(null), [sent, pathname]);
+  const { pathname, key } = useLocation();
+  // What the reader last did with "Corrections?", for this location only. The
+  // route stays mounted across a send, a refusal and a move between items; each
+  // is a new location, so the section goes back to its default (open after a
+  // send or refusal, else closed) in the same render that shows the new page,
+  // rather than in an effect a frame later.
+  const [reporting, setReporting] = useState<{
+    key: string;
+    open: boolean;
+  } | null>(null);
   if (!page) return <Unavailable heading="Ballot item" />;
   const { item, meeting, corrections } = page;
-  const open = reporting ?? (failed || sent);
+  const open = reporting?.key === key ? reporting.open : failed || sent;
   return (
     <main className="page">
       <div className="ob record">
@@ -207,11 +209,13 @@ export default function Item({ loaderData, actionData }: Route.ComponentProps) {
           open
           report={
             <ReportSection
+              key={pathname}
               siteKey={siteKey}
               sent={sent}
               result={actionData ?? null}
               open={open}
-              onToggle={setReporting}
+              onToggle={(next) => setReporting({ key, open: next })}
+              visit={key}
             />
           }
         />

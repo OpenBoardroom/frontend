@@ -14,6 +14,7 @@ const toggle = (page: Page) =>
 
 const STUB = `window.turnstile = {
   render(el) {
+    window.__rendered = (window.__rendered ?? 0) + 1;
     const i = document.createElement("input");
     i.type = "hidden";
     i.name = "cf-turnstile-response";
@@ -22,6 +23,9 @@ const STUB = `window.turnstile = {
     return "w1";
   },
   reset() {},
+  remove() {
+    window.__removed = (window.__removed ?? 0) + 1;
+  },
 };`;
 
 test.beforeEach(async ({ page }) => {
@@ -142,6 +146,18 @@ test("a short report shows an alert and keeps the typed text", async ({
 test.describe("JavaScript off", () => {
   test.use({ javaScriptEnabled: false });
 
+  test("a sent page shows the thanks, not the JavaScript note", async ({
+    page,
+  }) => {
+    await page.goto(`${ITEM}?reported=1`);
+    await expect(section(page)).toHaveAttribute("open");
+    await expect(section(page).getByRole("status")).toContainText("Thanks.");
+    await expect(toggle(page).locator("svg.report-check")).toHaveCount(1);
+    await expect(
+      section(page).getByText("Reporting needs JavaScript."),
+    ).toHaveCount(0);
+  });
+
   test("the section says reporting needs JavaScript", async ({ page }) => {
     await page.goto(ITEM);
     await expect(section(page)).not.toHaveAttribute("open");
@@ -154,6 +170,209 @@ test.describe("JavaScript off", () => {
     await expect(page.getByRole("textbox")).toHaveCount(0);
     await expect(page.locator("noscript")).toHaveCount(0);
   });
+});
+
+test("a same-route move to another item never paints the old open section", async ({
+  page,
+}) => {
+  await page.goto(ITEM);
+  await toggle(page).click();
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+  const before = await page.getByRole("heading", { level: 1 }).textContent();
+  // No link goes straight from one item to another, so drive the router the
+  // way the browser's back and forward buttons do.
+  await page.evaluate((title) => {
+    const w = window as unknown as { __flash: boolean };
+    w.__flash = false;
+    new MutationObserver(() => {
+      const h1 = document.querySelector("h1")?.textContent;
+      const open = document
+        .querySelector("details.report")
+        ?.hasAttribute("open");
+      if (h1 !== title && open) w.__flash = true;
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
+    history.pushState(null, "", "/company/COST/2026-01-15/3");
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, before);
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(
+    before ?? "",
+  );
+  await expect(section(page)).not.toHaveAttribute("open");
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __flash: boolean }).__flash,
+    ),
+  ).toBe(false);
+});
+
+test("closing the form removes its anti-spam widget", async ({ page }) => {
+  await page.goto(ITEM);
+  await toggle(page).click();
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveCount(
+    1,
+  );
+  await toggle(page).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __removed?: number }).__removed,
+      ),
+    )
+    .toBe(1);
+});
+
+test("reopening after a refusal starts at the first field with the text kept and old errors gone", async ({
+  page,
+}) => {
+  await page.goto(ITEM);
+  await toggle(page).click();
+  await page
+    .getByLabel("Which part is wrong?")
+    .selectOption({ label: "Summary" });
+  await page.getByLabel("What is the problem?").fill("short");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  await toggle(page).click();
+  await toggle(page).click();
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByLabel("What is the problem?")).toHaveValue("short");
+});
+
+test("after a send, focus moves to the thanks and the flag becomes a check", async ({
+  page,
+}) => {
+  await page.goto(ITEM);
+  await expect(toggle(page).locator("svg.report-flag")).toHaveCount(1);
+  await expect(toggle(page).locator("svg.report-check")).toHaveCount(0);
+  await toggle(page).click();
+  await page
+    .getByLabel("Which part is wrong?")
+    .selectOption({ label: "Board's argument" });
+  await page
+    .getByLabel("What is the problem?")
+    .fill("The board's statement is not in the proxy.");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page).toHaveURL(/\?reported=1$/);
+  await expect(section(page).getByRole("status")).toBeFocused();
+  await expect(toggle(page).locator("svg.report-check")).toHaveCount(1);
+  await expect(toggle(page).locator("svg.report-flag")).toHaveCount(0);
+});
+
+test("a fresh load of a sent page shows the thanks without moving focus", async ({
+  page,
+}) => {
+  await page.goto(`${ITEM}?reported=1`);
+  await expect(section(page).getByRole("status")).toBeVisible();
+  await expect(section(page).getByRole("status")).not.toBeFocused();
+});
+
+test("opening before the scripts load still ends with the form", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/assets/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  // Module scripts hold back DOMContentLoaded, so wait only for the response.
+  await page.goto(ITEM, { waitUntil: "commit" });
+  await toggle(page).click();
+  await expect(
+    section(page).getByText("Reporting needs JavaScript."),
+  ).toBeVisible();
+  release();
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+  await expect(section(page)).toHaveAttribute("open");
+});
+
+// Turnstile widgets rendered and not yet removed.
+const liveWidgets = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __rendered?: number; __removed?: number };
+    return (w.__rendered ?? 0) - (w.__removed ?? 0);
+  });
+
+const sendReport = async (page: Page) => {
+  await page
+    .getByLabel("Which part is wrong?")
+    .selectOption({ label: "Board's argument" });
+  await page
+    .getByLabel("What is the problem?")
+    .fill("The board's statement is not in the proxy.");
+  await page.getByRole("button", { name: "Send report" }).click();
+};
+
+test("after a send, a reader can file another correction", async ({ page }) => {
+  await page.goto(ITEM);
+  await toggle(page).click();
+  await sendReport(page);
+  await expect(page).toHaveURL(/\?reported=1$/);
+  const another = section(page).getByRole("button", {
+    name: "File another correction",
+  });
+  await expect(another).toBeVisible();
+  await another.click();
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+  await expect(page.getByLabel("What is the problem?")).toHaveValue("");
+  await expect(section(page).getByRole("status")).toHaveCount(0);
+  await expect(toggle(page).locator("svg.report-flag")).toHaveCount(1);
+  await expect.poll(() => liveWidgets(page)).toBe(1);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+
+  await sendReport(page);
+  await expect(section(page).getByRole("status")).toBeFocused();
+  await expect(toggle(page).locator("svg.report-check")).toHaveCount(1);
+  await expect(page.getByLabel("What is the problem?")).toHaveCount(0);
+  await expect.poll(() => liveWidgets(page)).toBe(0);
+});
+
+test("a refused second report shows its errors, not the thanks", async ({
+  page,
+}) => {
+  await page.goto(ITEM);
+  await toggle(page).click();
+  await sendReport(page);
+  await section(page)
+    .getByRole("button", { name: "File another correction" })
+    .click();
+  await page
+    .getByLabel("Which part is wrong?")
+    .selectOption({ label: "Summary" });
+  await page.getByLabel("What is the problem?").fill("short");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Describe the problem in 10 to 2,000 characters.",
+  );
+  await expect(section(page).getByRole("status")).toHaveCount(0);
+  await expect(page.getByLabel("What is the problem?")).toHaveValue("short");
+});
+
+test("no anti-spam widget outlives its form", async ({ page }) => {
+  await page.goto(ITEM);
+  for (let i = 0; i < 3; i++) {
+    await toggle(page).click();
+    await expect.poll(() => liveWidgets(page)).toBe(1);
+    await toggle(page).click();
+    await expect.poll(() => liveWidgets(page)).toBe(0);
+  }
+  await toggle(page).click();
+  await expect.poll(() => liveWidgets(page)).toBe(1);
+  // Leaving the item page takes the open form with it.
+  await page
+    .getByRole("link", { name: /^Costco/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/company\/COST$/);
+  await expect.poll(() => liveWidgets(page)).toBe(0);
 });
 
 test("a refused report is sent no-store over the wire", async ({ request }) => {
