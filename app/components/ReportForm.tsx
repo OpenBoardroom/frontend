@@ -207,27 +207,25 @@ export function ReportSection({
       </summary>
       {!ready && !thanked ? <p>Reporting needs JavaScript.</p> : null}
       {thanked ? (
-        <>
-          <p ref={thanks} tabIndex={-1} role="status" className="report-sent">
-            Thanks. A person will review this. Reports are anonymous, so we
-            can't reply. Any correction will appear in the{" "}
-            <Link to="/corrections">correction log</Link>.
-          </p>
-          {ready ? (
-            <p>
-              <button
-                type="button"
-                className="report-button"
-                onClick={() => {
-                  focusOnOpen.current = true;
-                  setAnotherAt(visit);
-                }}
-              >
-                File another correction
-              </button>
-            </p>
-          ) : null}
-        </>
+        <p ref={thanks} tabIndex={-1} role="status" className="report-sent">
+          Thanks. A person will review this. Reports are anonymous, so we can't
+          reply. Any correction will appear in the{" "}
+          <Link to="/corrections">correction log</Link>.
+        </p>
+      ) : null}
+      {thanked && ready ? (
+        <p>
+          <button
+            type="button"
+            className="report-button"
+            onClick={() => {
+              focusOnOpen.current = true;
+              setAnotherAt(visit);
+            }}
+          >
+            File another correction
+          </button>
+        </p>
       ) : null}
       {ready && blocked && !thanked ? (
         <p className="muted">
