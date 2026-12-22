@@ -178,19 +178,22 @@ export default function Item({ loaderData, actionData }: Route.ComponentProps) {
   const [search] = useSearchParams();
   const failed = actionData != null;
   const sent = search.get("reported") === "1";
+  // From a card's Corrections? link on another page.
+  const correcting = search.get("correct") === "1";
   const { pathname, key } = useLocation();
   // What the reader last did with "Corrections?", for this location only. The
   // route stays mounted across a send, a refusal and a move between items; each
   // is a new location, so the section goes back to its default (open after a
-  // send or refusal, else closed) in the same render that shows the new page,
-  // rather than in an effect a frame later.
+  // send, a refusal or a card's link, else closed) in the same render that
+  // shows the new page, rather than in an effect a frame later.
   const [reporting, setReporting] = useState<{
     key: string;
     open: boolean;
   } | null>(null);
   if (!page) return <Unavailable heading="Ballot item" />;
   const { item, meeting, corrections } = page;
-  const open = reporting?.key === key ? reporting.open : failed || sent;
+  const open =
+    reporting?.key === key ? reporting.open : failed || sent || correcting;
   return (
     <main className="page">
       <div className="ob record">
@@ -216,6 +219,7 @@ export default function Item({ loaderData, actionData }: Route.ComponentProps) {
               open={open}
               onToggle={(next) => setReporting({ key, open: next })}
               visit={key}
+              focusFirst={correcting}
             />
           }
         />

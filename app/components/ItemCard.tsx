@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import { cardResult, effectLabel, formatDate, typeLabel } from "~/lib/ballot";
 import type { ItemPage } from "~/server/ballot";
 import { ItemDiscussion } from "./ItemDiscussion";
 import { ItemFacts } from "./ItemFacts";
+import { CorrectionsLink } from "./ReportForm";
 import { VoteBar } from "./VoteBar";
 
 /**
@@ -11,8 +11,9 @@ import { VoteBar } from "./VoteBar";
  * the company, date, proposal number, title, what it asks and the result,
  * over the facts and the arguments. Closed on the company page; open on the
  * item's own page, where it is a plain box so its title keeps its h1 role
- * (a heading inside <summary> loses it). Only the open card shows `report`,
- * the item page's reader-report section, as its last part.
+ * (a heading inside <summary> loses it). Every card ends with "Corrections?":
+ * the open card shows `report`, the item page's reader-report section; a
+ * closed one links to that section on the item's page.
  */
 export function ItemCard({
   page,
@@ -37,9 +38,8 @@ export function ItemCard({
   const path = `/company/${page.ticker}/${meeting.date}/${item.number}`;
   // Several cards share a page, so each region is named for its item. Titles
   // recur every year ("Ratification of Auditor"); proposal and date don't.
-  const context = open
-    ? undefined
-    : `Proposal ${item.number}, ${formatDate(meeting.date, "long")}`;
+  const closedContext = `Proposal ${item.number}, ${formatDate(meeting.date, "long")}`;
+  const context = open ? undefined : closedContext;
   const head = (
     <>
       <div className="main">
@@ -78,11 +78,6 @@ export function ItemCard({
           .filter(Boolean)
           .join(" · ")}
       </p>
-      {open ? null : (
-        <p>
-          <Link to={path}>Open this item’s page →</Link>
-        </p>
-      )}
       <ItemFacts page={page} today={today} context={context} />
       <ItemDiscussion
         type={item.type ?? ""}
@@ -91,7 +86,7 @@ export function ItemCard({
         corrections={page.corrections}
         context={context}
       />
-      {open ? report : null}
+      {open ? report : <CorrectionsLink path={path} context={closedContext} />}
     </div>
   );
   if (open) {

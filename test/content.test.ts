@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ABOUT, type Block, type Inline } from "../app/content/about";
 import {
+  EXAMPLE_CORRECTIONS,
   EXAMPLE_NOTES,
   EXAMPLES,
   EXAMPLES_FINE_PRINT,
@@ -75,6 +76,7 @@ describe("ABOUT", () => {
       EXAMPLES,
       EXAMPLES_FINE_PRINT,
       EXAMPLE_NOTES,
+      EXAMPLE_CORRECTIONS,
       MILESTONES,
     ]);
     expect(everything).not.toContain("An AI model drafts");
@@ -98,9 +100,23 @@ describe("ABOUT", () => {
 
   test("says how reader reports are used", () => {
     expect(ABOUT_TEXT).toContain(
-      "Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
+      "Readers can report a problem from any ballot item, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
     );
     expect(ABOUT_TEXT).toContain("Revision history:");
+    expect(EXAMPLE_CORRECTIONS).toBe(
+      "On a live ballot item, this opens a short form: choose the part that's wrong, describe the problem, and add a link to a source if you have one. Reports are anonymous: there's no account, and nothing about who sent a report is kept. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
+    );
+  });
+
+  test("says the facts' filings are linked once, not fact by fact", () => {
+    expect(ABOUT_TEXT).toContain(
+      "how the vote turned out. Each item links the filings its facts come from.",
+    );
+    expect(ABOUT_TEXT).not.toContain("Every fact links");
+    expect(JSON.stringify(EXAMPLES)).not.toContain("Every fact links");
+    expect(EXAMPLES[0]?.notes.facts).toContain(
+      "Taken directly from the company's filings. Each filing is linked under Sources.",
+    );
     expect(ABOUT_TEXT).not.toContain("correction log");
     expect(ABOUT_TEXT).not.toContain("before it's published");
   });

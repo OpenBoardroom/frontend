@@ -71,16 +71,24 @@ const BLACKROCK_NOTE = "Reported on Form N-PX; not shown in this example";
 const INDIVIDUAL_NOTE = "Individuals; votes not disclosed";
 
 const FACTS_NOTE =
-  "Taken directly from the company's filings. Every fact links to the document it came from.";
+  "Taken directly from the company's filings. Each filing is linked under Sources.";
 const RESULT_LATER_NOTE =
   "The result appears after the meeting, from the company's vote report.";
 const MORE_FUNDS_NOTE = "Coming later: how the funds you own voted.";
 const PROXY_HOLDERS_NOTE =
   "Every holder of more than 5% that the proxy reports, from its ownership table, with listed funds shown inside their fund family. Votes come from each fund's yearly report (Form N-PX).";
 
+/** What an example card's "Corrections?" opens to: how reader reports work, in place of the form. */
+export const EXAMPLE_CORRECTIONS =
+  "On a live ballot item, this opens a short form: choose the part that's wrong, describe the problem, and add a link to a source if you have one. Reports are anonymous: there's no account, and nothing about who sent a report is kept. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.";
+
 // Notes shared by all three examples. The AI sentence carries the spec 7.1
 // tense edit ("will draft", "will review"): the pipeline is not live yet.
-export const EXAMPLE_NOTES: { arguments: string[]; community: string[] } = {
+export const EXAMPLE_NOTES: {
+  arguments: string[];
+  community: string[];
+  corrections: string[];
+} = {
   arguments: [
     "Each argument is attributed to whoever makes it, side by side at similar length. Never OpenBoardroom's own view.",
     "An AI model will draft these summaries from the filing. Each is published with its status, and a person will check it.",
@@ -89,6 +97,7 @@ export const EXAMPLE_NOTES: { arguments: string[]; community: string[] } = {
     "Coming later. Example content, not real users.",
     "The poll shows readers' opinions. It isn't a shareholder vote and never changes the facts above.",
   ],
+  corrections: ["Live on every ballot item."],
 };
 
 const alphabetHolders = (

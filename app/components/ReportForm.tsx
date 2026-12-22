@@ -49,7 +49,7 @@ function useHydrated(): boolean {
 }
 
 /** The section's indicator: a flag, or a check once a report is sent. */
-function StateIcon({ sent }: { sent: boolean }) {
+export function StateIcon({ sent }: { sent: boolean }) {
   return (
     <svg
       className={sent ? "report-check" : "report-flag"}
@@ -76,6 +76,31 @@ function StateIcon({ sent }: { sent: boolean }) {
 }
 
 /**
+ * "Corrections?" on a closed card, where several items share a page: it looks
+ * like the item page's closed section but is a link to it, opening the section
+ * there (`?correct=1`) and scrolling to it. The form posts to the item's route,
+ * so it lives only on that page. `context` names the item for screen readers.
+ */
+export function CorrectionsLink({
+  path,
+  context,
+}: {
+  path: string;
+  context: string;
+}) {
+  return (
+    <Link
+      to={`${path}?correct=1#corrections`}
+      className="panel report-link"
+      aria-label={`Corrections?, ${context}`}
+    >
+      <span className="layer">Corrections?</span>
+      <StateIcon sent={false} />
+    </Link>
+  );
+}
+
+/**
  * "Corrections?", the last section of an item page's card: closed by default,
  * with the report flag where other sections show an arrow, and a check once a
  * report is sent. Opened, it shows the confirmation after a send, otherwise the
@@ -90,6 +115,7 @@ export function ReportSection({
   open,
   onToggle,
   visit,
+  focusFirst = false,
 }: {
   siteKey: string;
   sent: boolean;
@@ -99,6 +125,8 @@ export function ReportSection({
   onToggle: (open: boolean) => void;
   /** The current location's key: each send, refusal or move is a new visit. */
   visit: string;
+  /** Arrived from a card's Corrections? link: start at the form's first field. */
+  focusFirst?: boolean;
 }) {
   const ready = useHydrated();
   const [blocked, setBlocked] = useState(false);
@@ -107,8 +135,9 @@ export function ReportSection({
   const part = useRef<HTMLSelectElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
   const thanks = useRef<HTMLParagraphElement>(null);
-  // Set when the reader opens the section, so the form starts at its first field.
-  const focusOnOpen = useRef(false);
+  // Set when the reader opens the section (here, or with a card's link), so
+  // the form starts at its first field.
+  const focusOnOpen = useRef(focusFirst);
   // The reader closed the section after a refusal: on reopening, keep their
   // text but drop the old message and errors, so they aren't announced again.
   const [dismissed, setDismissed] = useState(false);
@@ -192,6 +221,7 @@ export function ReportSection({
   return (
     <details
       ref={details}
+      id="corrections"
       className="panel report"
       open={open}
       // A reader can open it before hydration; the sync effect above takes that.

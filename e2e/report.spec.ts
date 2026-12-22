@@ -52,6 +52,37 @@ test("the card ends with a closed Corrections? section", async ({ page }) => {
   expect(results.violations).toEqual([]);
 });
 
+test("Corrections? on a company page card opens the item page's form", async ({
+  page,
+}) => {
+  await page.goto("/company/COST");
+  const card = page.locator("details.item", {
+    hasText: "Report on Financial Risks and Costs of Climate Commitments",
+  });
+  await card.locator("summary").click();
+  const link = card.getByRole("link", {
+    name: "Corrections?, Proposal 4, January 15, 2026",
+  });
+  await expect(link).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+  await link.click();
+  await expect(page).toHaveURL(`${ITEM}?correct=1#corrections`);
+  await expect(section(page)).toHaveAttribute("open");
+  await expect(section(page)).toHaveAttribute("id", "corrections");
+  await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
+  await expect(section(page)).toBeInViewport();
+});
+
+test("a ?correct=1 link renders the section open before any script runs", async ({
+  request,
+}) => {
+  const html = await (await request.get(`${ITEM}?correct=1`)).text();
+  expect(html).toMatch(/<details[^>]*id="corrections"[^>]*open=""/);
+  const plain = await (await request.get(ITEM)).text();
+  expect(plain).not.toMatch(/<details[^>]*id="corrections"[^>]*open=""/);
+});
+
 test("opening it shows the form and focuses the first field", async ({
   page,
 }) => {
@@ -105,17 +136,14 @@ test("moving to another item leaves the section closed", async ({ page }) => {
   await page.goto(ITEM);
   await toggle(page).click();
   await expect(page.getByLabel("Which part is wrong?")).toBeFocused();
-  // Client-side navigation: through the company page to item 3.
+  // Client-side navigation: through the revision history to Apple's item 1.
+  // (A card's Corrections? link opens the section on purpose, so it can't
+  // show that state doesn't carry over.)
+  await page.getByRole("link", { name: "Full revision history" }).click();
   await page
-    .getByRole("link", { name: /^Costco/ })
-    .first()
+    .getByRole("link", { name: /^Item 1: Election of Directors/ })
     .click();
-  const card = page.locator("details.item", {
-    has: page.locator('a[href="/company/COST/2026-01-15/3"]'),
-  });
-  await card.locator("summary").click();
-  await card.locator('a[href="/company/COST/2026-01-15/3"]').click();
-  await expect(page).toHaveURL(/\/company\/COST\/2026-01-15\/3$/);
+  await expect(page).toHaveURL(/\/company\/AAPL\/2026-02-24\/1$/);
   await expect(section(page)).not.toHaveAttribute("open");
   await expect(page.getByLabel("Which part is wrong?")).toHaveCount(0);
   await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveCount(
