@@ -80,7 +80,7 @@ const PROXY_HOLDERS_NOTE =
 
 /** What an example card's "Corrections?" opens to: how reader reports work, in place of the form. */
 export const EXAMPLE_CORRECTIONS =
-  "On a live ballot item, this opens a short form: choose the part that's wrong, describe the problem, and add a link to a source if you have one. Reports are anonymous: there's no account, and a report keeps only what you write. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.";
+  "On a live ballot item, this opens a short form: choose the part that's wrong, describe the problem, and add a link to a source if you have one. Reports are anonymous: there's no account, and nothing about who sent a report is kept. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.";
 
 // Notes shared by all three examples. The AI sentence carries the spec 7.1
 // tense edit ("will draft", "will review"): the pipeline is not live yet.

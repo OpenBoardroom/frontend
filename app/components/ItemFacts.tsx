@@ -56,7 +56,7 @@ function sourceLinks(
 ): [string, string][] {
   const filings = [
     ...new Set(results.flatMap((r) => (r.source_url ? [r.source_url] : []))),
-  ];
+  ].filter((href) => href !== proxy);
   return [
     ...(proxy ? [["Proxy statement", proxy] as [string, string]] : []),
     ...filings.map((href, i): [string, string] => [

@@ -38,9 +38,8 @@ export function ItemCard({
   const path = `/company/${page.ticker}/${meeting.date}/${item.number}`;
   // Several cards share a page, so each region is named for its item. Titles
   // recur every year ("Ratification of Auditor"); proposal and date don't.
-  const context = open
-    ? undefined
-    : `Proposal ${item.number}, ${formatDate(meeting.date, "long")}`;
+  const closedContext = `Proposal ${item.number}, ${formatDate(meeting.date, "long")}`;
+  const context = open ? undefined : closedContext;
   const head = (
     <>
       <div className="main">
@@ -87,12 +86,7 @@ export function ItemCard({
         corrections={page.corrections}
         context={context}
       />
-      {/* Only a closed card has a context: it shares its page. */}
-      {context === undefined ? (
-        report
-      ) : (
-        <CorrectionsLink path={path} context={context} />
-      )}
+      {open ? report : <CorrectionsLink path={path} context={closedContext} />}
     </div>
   );
   if (open) {

@@ -34,7 +34,8 @@ function counts(r: VoteResult): string[] {
 /**
  * One vote result: the company's own outcome (or the note that it states
  * none), the share of votes for among votes for or against with its bar, the
- * counts. The card's Sources row links the filing. The site never computes an outcome.
+ * counts. The card's Sources row links the filing. The site never computes
+ * an outcome.
  */
 export function ResultBlock({
   result,

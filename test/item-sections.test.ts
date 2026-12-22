@@ -215,6 +215,19 @@ describe("ItemFacts", () => {
     expect(row).toContain(">Vote results 2 ↗<");
   });
 
+  it("lists a filing once even when the proxy and results share it", () => {
+    const base = fixturePage();
+    const page = fixturePage({
+      meeting: { ...base.meeting, date: "2026-01-15", proxyUrl: PROXY },
+      results: [result("1", PROXY)],
+    });
+    const row = sourcesRow(
+      html(createElement(ItemFacts, { page, today: "2026-12-05" })),
+    );
+    expect(row.split(`href="${PROXY}"`)).toHaveLength(2);
+    expect(row).not.toContain("Vote results");
+  });
+
   it("leaves out Sources when there is no filing link", () => {
     const out = html(
       createElement(ItemFacts, { page: fixturePage(), today: "2026-12-05" }),

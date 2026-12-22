@@ -104,7 +104,7 @@ describe("ABOUT", () => {
     );
     expect(ABOUT_TEXT).toContain("Revision history:");
     expect(EXAMPLE_CORRECTIONS).toBe(
-      "On a live ballot item, this opens a short form: choose the part that's wrong, describe the problem, and add a link to a source if you have one. Reports are anonymous: there's no account, and a report keeps only what you write. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
+      "On a live ballot item, this opens a short form: choose the part that's wrong, describe the problem, and add a link to a source if you have one. Reports are anonymous: there's no account, and nothing about who sent a report is kept. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
     );
   });
 
