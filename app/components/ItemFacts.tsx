@@ -45,11 +45,32 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Each filing behind the card, once: the proxy, then every distinct results
+ * filing. Results come in ballot order, not filing order, so several results
+ * filings are numbered rather than called amended.
+ */
+function sourceLinks(
+  proxy: string | null,
+  results: { source_url: string | null }[],
+): [string, string][] {
+  const filings = [
+    ...new Set(results.flatMap((r) => (r.source_url ? [r.source_url] : []))),
+  ];
+  return [
+    ...(proxy ? [["Proxy statement", proxy] as [string, string]] : []),
+    ...filings.map((href, i): [string, string] => [
+      filings.length > 1 ? `Vote results ${i + 1}` : "Vote results",
+      href,
+    ]),
+  ];
+}
+
 function Quote({ text }: { text: string }) {
   return <span className="fine"> “{text}”</span>;
 }
 
-/** Layer 1: what the filings say about the item, each fact quoted and linked to its source. */
+/** Layer 1: what the filings say about the item, each fact quoted, with the filings linked once under Sources. */
 export function ItemFacts({
   page,
   today,
@@ -61,13 +82,7 @@ export function ItemFacts({
   context?: string;
 }) {
   const { item, meeting, results, corrections } = page;
-  const proxy = item.source_url ?? meeting.proxyUrl;
-  const proxyLink = proxy ? (
-    <>
-      {" · "}
-      <ExternalLink href={proxy}>proxy ↗</ExternalLink>
-    </>
-  ) : null;
+  const sources = sourceLinks(item.source_url ?? meeting.proxyUrl, results);
   const proposer = proposerLine({
     type: item.type ?? "",
     lead_filer: item.lead_filer,
@@ -90,7 +105,6 @@ export function ItemFacts({
             {item.request && item.source_quote ? (
               <Quote text={item.source_quote} />
             ) : null}
-            {proxyLink}
           </Row>
           {proposer ? (
             <Row label="Submitted by">
@@ -99,7 +113,6 @@ export function ItemFacts({
                 corrections={corrections}
                 fields={["lead_filer", "representative", "co_filers"]}
               />
-              {proxyLink}
             </Row>
           ) : null}
           <Row label="Board recommends">
@@ -111,7 +124,6 @@ export function ItemFacts({
               corrections={corrections}
               fields={["board_recommendation"]}
             />
-            {proxyLink}
           </Row>
           {item.vote_standard_text ? (
             <Row label="To pass">
@@ -127,7 +139,6 @@ export function ItemFacts({
                 corrections={corrections}
                 fields={["vote_standard_text", "vote_base"]}
               />
-              {proxyLink}
             </Row>
           ) : null}
           {nominees.length > 0 && !hasNominees ? (
@@ -169,6 +180,16 @@ export function ItemFacts({
           ) : (
             <Row label="Result">Results not published yet</Row>
           )}
+          {sources.length > 0 ? (
+            <Row label="Sources">
+              {sources.map(([label, href], i) => (
+                <span key={href}>
+                  {i > 0 ? " · " : null}
+                  <ExternalLink href={href}>{label} ↗</ExternalLink>
+                </span>
+              ))}
+            </Row>
+          ) : null}
         </tbody>
       </table>
     </section>

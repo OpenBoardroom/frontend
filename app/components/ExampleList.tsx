@@ -1,4 +1,5 @@
 import {
+  EXAMPLE_CORRECTIONS,
   EXAMPLE_NOTES,
   EXAMPLES,
   EXAMPLES_FINE_PRINT,
@@ -7,6 +8,7 @@ import {
 } from "~/content/examples";
 import { formatPct, type HolderGroup, holderGroups } from "~/lib/vote-bar";
 import { ExternalLink } from "./ExternalLink";
+import { StateIcon } from "./ReportForm";
 import { PowerBar, Swatch, VoteBar } from "./VoteBar";
 
 const count = (n: number) => n.toLocaleString("en-US");
@@ -287,6 +289,25 @@ function Community({ e }: { e: Example }) {
   );
 }
 
+/**
+ * The live card's "Corrections?", closed like it, opening to how reports work
+ * instead of the form: there's no item to report on here.
+ */
+function Corrections() {
+  return (
+    <div className="row">
+      <details className="panel report">
+        <summary>
+          <span className="layer">Corrections?</span>
+          <StateIcon sent={false} />
+        </summary>
+        <p>{EXAMPLE_CORRECTIONS}</p>
+      </details>
+      <Notes lines={EXAMPLE_NOTES.corrections} />
+    </div>
+  );
+}
+
 function ExampleItem({ e }: { e: Example }) {
   return (
     <details className="item" id={e.id}>
@@ -310,6 +331,7 @@ function ExampleItem({ e }: { e: Example }) {
         <Arguments e={e} />
         <Distribution e={e} />
         <Community e={e} />
+        <Corrections />
       </div>
     </details>
   );

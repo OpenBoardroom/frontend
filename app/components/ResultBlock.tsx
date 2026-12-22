@@ -4,7 +4,6 @@ import {
   shareFor,
   type VoteResult,
 } from "~/lib/ballot";
-import { ExternalLink } from "./ExternalLink";
 import { VoteBar } from "./VoteBar";
 
 function counts(r: VoteResult): string[] {
@@ -35,7 +34,7 @@ function counts(r: VoteResult): string[] {
 /**
  * One vote result: the company's own outcome (or the note that it states
  * none), the share of votes for among votes for or against with its bar, the
- * counts, and the results filing. The site never computes an outcome.
+ * counts. The card's Sources row links the filing. The site never computes an outcome.
  */
 export function ResultBlock({
   result,
@@ -85,11 +84,6 @@ export function ResultBlock({
       ) : null}
       {result.outcome_quote ? (
         <p className="fine">“{result.outcome_quote}”</p>
-      ) : null}
-      {result.source_url ? (
-        <p className="fine">
-          <ExternalLink href={result.source_url}>Results filing ↗</ExternalLink>
-        </p>
       ) : null}
     </div>
   );

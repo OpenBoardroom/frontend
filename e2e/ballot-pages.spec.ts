@@ -56,7 +56,13 @@ for (const js of [true, false]) {
         f.getByRole("row", { name: /^Board recommends Against\./ }),
       ).toBeVisible();
       await expect(f.getByText("votes that shareholders cast")).toBeVisible();
-      await expect(f.getByRole("link", { name: /^proxy/ })).toHaveCount(4);
+      // Each filing is linked once, in the last row.
+      await expect(f.getByRole("link", { name: /^proxy/ })).toHaveCount(0);
+      const sources = f.getByRole("row", { name: /^Sources/ });
+      await expect(f.getByRole("row").last()).toHaveText(/^Sources/);
+      await expect(
+        sources.getByRole("link", { name: /^Proxy statement/ }),
+      ).toHaveCount(1);
       await expect(
         f.getByText("1.4% of votes for or against were for"),
       ).toBeVisible();
@@ -64,6 +70,9 @@ for (const js of [true, false]) {
       await expect(f.getByText("For 4,058,782")).toBeVisible();
       await expect(
         f.getByRole("link", { name: /^Results filing/ }),
+      ).toHaveCount(0);
+      await expect(
+        sources.getByRole("link", { name: /^Vote results/ }),
       ).toHaveAttribute("href", /sec\.gov.*cost-20260115\.htm/);
 
       const d = discussion(page);
@@ -95,7 +104,7 @@ for (const js of [true, false]) {
       await expect(corrected).toHaveAttribute("href", /^\/corrections#\d+$/);
       await expect(
         facts(page).getByRole("row", { name: /^Submitted by National Center/ }),
-      ).toContainText("Corrected Dec 1, 2026 · proxy");
+      ).toHaveText(/Corrected Dec 1, 2026$/);
       const own = page.getByRole("region", {
         name: "Revision history for this item",
       });
@@ -279,12 +288,19 @@ for (const js of [true, false]) {
           "summary",
         ),
       ).toContainText("Failed · 1.1% for");
-      // The item's own page is linked from inside its card, not its header.
+      // Each card ends with Corrections?, a link into its item page.
+      const election = card(page, "Election of Directors");
+      await expect(election.getByText("Open this item’s page")).toHaveCount(0);
       await expect(
-        card(page, "Election of Directors").locator("a", {
-          hasText: "Open this item’s page",
+        // Inside the closed card, so hidden until it opens.
+        election.getByRole("link", {
+          name: /^Corrections\?, Proposal 1,/,
+          includeHidden: true,
         }),
-      ).toHaveAttribute("href", "/company/AAPL/2026-02-24/1");
+      ).toHaveAttribute(
+        "href",
+        "/company/AAPL/2026-02-24/1?correct=1#corrections",
+      );
     });
 
     test("company page cards start closed and open to both sections", async ({

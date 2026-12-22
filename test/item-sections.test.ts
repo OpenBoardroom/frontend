@@ -155,6 +155,72 @@ describe("ItemFacts", () => {
     expect(out).toContain('aria-label="The facts"');
     expect(out).not.toContain("from the company");
   });
+
+  const result = (id: string, url: string | null) => ({
+    id,
+    nominee_name: null,
+    outcome: "passed",
+    votes_for: 10,
+    votes_against: 1,
+    abstentions: null,
+    votes_withheld: null,
+    broker_non_votes: null,
+    votes_one_year: null,
+    votes_two_years: null,
+    votes_three_years: null,
+    outcome_quote: null,
+    source_url: url,
+  });
+  const PROXY = "https://www.sec.gov/proxy.htm";
+  const RESULTS = "https://www.sec.gov/8k.htm";
+  const sourcesRow = (out: string) =>
+    out.slice(out.lastIndexOf("<tr>"), out.lastIndexOf("</tr>"));
+
+  it("links each filing once, in a last Sources row", () => {
+    const base = fixturePage();
+    const page = fixturePage({
+      item: {
+        ...base.item,
+        source_url: PROXY,
+        source_quote: "Ratify the auditor",
+        recommendation_quote: "FOR",
+        vote_standard_text: "A majority of votes cast",
+        type: "shareholder",
+        lead_filer: "A Filer",
+      },
+      meeting: { ...base.meeting, date: "2026-01-15" },
+      results: [result("1", RESULTS), result("2", RESULTS)],
+    });
+    const out = html(createElement(ItemFacts, { page, today: "2026-12-05" }));
+    expect(out).not.toContain("proxy ↗");
+    expect(out).not.toContain("Results filing");
+    expect(out.split(`href="${PROXY}"`)).toHaveLength(2);
+    expect(out.split(`href="${RESULTS}"`)).toHaveLength(2);
+    const row = sourcesRow(out);
+    expect(row).toContain('<th scope="row">Sources</th>');
+    expect(row).toMatch(/>Proxy statement ↗<.* · <a [^>]*>Vote results ↗</);
+  });
+
+  it("falls back to the meeting's proxy and numbers several results filings", () => {
+    const base = fixturePage();
+    const page = fixturePage({
+      meeting: { ...base.meeting, date: "2026-01-15", proxyUrl: PROXY },
+      results: [result("1", RESULTS), result("2", "https://x.test/8ka.htm")],
+    });
+    const row = sourcesRow(
+      html(createElement(ItemFacts, { page, today: "2026-12-05" })),
+    );
+    expect(row).toContain(`href="${PROXY}"`);
+    expect(row).toContain(">Vote results 1 ↗<");
+    expect(row).toContain(">Vote results 2 ↗<");
+  });
+
+  it("leaves out Sources when there is no filing link", () => {
+    const out = html(
+      createElement(ItemFacts, { page: fixturePage(), today: "2026-12-05" }),
+    );
+    expect(out).not.toContain("Sources");
+  });
 });
 
 describe("ExampleList", () => {
@@ -167,6 +233,19 @@ describe("ExampleList", () => {
     expect(out).toContain('class="side-by">Board<');
     expect(out).not.toMatch(/\d · (The facts|The arguments|Community)/);
     expect(out).not.toContain("argues</p>");
+  });
+
+  it("ends each example with a Corrections? section that explains reports, with no form", () => {
+    const out = html(createElement(ExampleList));
+    const sections = out.split('<details class="panel report">').slice(1);
+    expect(sections).toHaveLength(3);
+    for (const s of sections) {
+      const section = s.slice(0, s.indexOf("</details>"));
+      expect(section).toContain(">Corrections?</span>");
+      expect(section).toContain("Reports are anonymous");
+      expect(section).not.toContain("<form");
+      expect(section).not.toContain("<select");
+    }
   });
 
   it("words the result share as the live pages do", () => {
@@ -195,7 +274,7 @@ describe("ItemCard", () => {
     expect(head).not.toContain("<a ");
   });
 
-  it("opens to the facts and arguments, named for the item, and links its page", () => {
+  it("opens to the facts and arguments, named for the item, and ends with Corrections?", () => {
     const out = html(
       createElement(ItemCard, { page: fixturePage(), today: TODAY }),
     );
@@ -205,8 +284,14 @@ describe("ItemCard", () => {
     expect(body).toContain(
       'aria-label="The arguments, Proposal 2, June 1, 2099"',
     );
-    expect(body).toContain('href="/company/FIXT/2099-06-01/2"');
-    expect(body).toContain("Open this item’s page");
+    expect(body).not.toContain("Open this item’s page");
+    // Last in the body: a link into the item page's open section.
+    expect(body).toMatch(
+      /<a [^>]*href="\/company\/FIXT\/2099-06-01\/2\?correct=1#corrections"[^>]*>.*Corrections\?.*<\/a><\/div><\/details>$/s,
+    );
+    expect(body).toContain(
+      'aria-label="Corrections?, Proposal 2, June 1, 2099"',
+    );
   });
 
   it("says when a correction to the item is under review", () => {

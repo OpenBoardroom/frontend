@@ -40,6 +40,20 @@ test("opening an example shows vote distribution and community", async ({
   ).toBeVisible();
 });
 
+test("an example's Corrections? opens to how reports work, with no form", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const example = page.locator("details.item").first();
+  await example.locator("summary").first().click();
+  const corrections = example.locator("details.report");
+  await expect(corrections).not.toHaveAttribute("open");
+  await corrections.locator("summary", { hasText: "Corrections?" }).click();
+  await expect(corrections).toHaveAttribute("open");
+  await expect(corrections.getByText(/Reports are anonymous/)).toBeVisible();
+  await expect(corrections.locator("form, select, textarea")).toHaveCount(0);
+});
+
 test("commit messages render as text", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(HOSTILE_MESSAGE)).toBeVisible();

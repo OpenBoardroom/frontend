@@ -104,7 +104,7 @@ export const ABOUT: {
           items: [
             [
               strong("The facts."),
-              " What's being decided, who proposed it, what the board recommends, what it takes to pass, and, after the meeting, how the vote turned out. Every fact links to the page of the filing it came from.",
+              " What's being decided, who proposed it, what the board recommends, what it takes to pass, and, after the meeting, how the vote turned out. Each item links the filings its facts come from.",
             ],
             [
               strong("The arguments."),
@@ -194,7 +194,7 @@ export const ABOUT: {
             ],
             [
               strong("Revision history:"),
-              " every change to a text a person has checked will be logged publicly, with what changed and why. Readers can report a problem from any item page, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
+              " every change to a text a person has checked will be logged publicly, with what changed and why. Readers can report a problem from any ballot item, anonymously. A person will review each report. Reports are never shown on the page, and any correction will appear in the revision history.",
             ],
           ],
         },

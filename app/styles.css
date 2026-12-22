@@ -1011,6 +1011,27 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* On a closed card, "Corrections?" is a link to the item page's section, drawn
+   like that section's closed bar. */
+.ob a.report-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 12px;
+  color: var(--ob-text);
+  text-decoration: none;
+}
+
+.ob a.report-link .layer {
+  margin: 0;
+}
+
+.ob a.report-link:hover svg,
+.ob a.report-link:focus-visible svg {
+  color: var(--ob-link);
+}
+
 /* "Corrections?", the item card's last section: a panel that collapses, with
    the report flag where other sections show an arrow. */
 .ob details.report {
