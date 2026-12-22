@@ -37,7 +37,7 @@ test("the roadmap shows every milestone with why and when", async ({
     "https://openboardroom.org/roadmap",
   );
   const timeline = page.locator("main ol.timeline");
-  await expect(timeline.getByRole("listitem")).toHaveCount(9);
+  await expect(timeline.getByRole("listitem")).toHaveCount(10);
   await expect(timeline.getByRole("heading", { level: 2 })).toHaveText([
     "Foundations",
     "Ballot data for the S&P 100",
@@ -45,20 +45,18 @@ test("the roadmap shows every milestone with why and when", async ({
     "Public site with real ballot items",
     "Data-quality checks for vote disclosures",
     "Nonprofit ownership",
-    "Launch for the 2027 proxy season",
     "Ballot data for the S&P 500",
+    "Launch for the 2027 proxy season",
     "2026 ballots for the S&P 500",
+    "Discussion threads, sharing, and accounts",
   ]);
   await expect(timeline.getByText("In progress · later")).toHaveCount(2);
   await expect(
-    timeline.getByText("In progress · before the 2027 proxy season"),
+    timeline.getByText("In progress · during the 2027 season"),
   ).toBeVisible();
   await expect(timeline.getByText("Done · November 2026")).toHaveCount(3);
-  await expect(timeline.getByText("Later", { exact: true })).toHaveCount(1);
-  // A later milestone with a season keeps it (spec update 2026-12-04).
-  await expect(
-    timeline.getByText("Later · during the 2027 season"),
-  ).toBeVisible();
+  await expect(timeline.getByText("Done · December 2026")).toHaveCount(1);
+  await expect(timeline.getByText("Later", { exact: true })).toHaveCount(2);
   await expect(
     timeline.getByText(/^See what's on each company's ballot/),
   ).toBeVisible();

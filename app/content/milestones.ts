@@ -35,8 +35,8 @@ export const MILESTONES: Milestone[] = [
   {
     title: "Public site with real ballot items",
     why: "See what's on each company's ballot, who proposed each item, and the board's recommendation, with the source for every fact.",
-    status: "in-progress",
-    when: "before the 2027 proxy season",
+    status: "done",
+    when: "December 2026",
   },
   {
     title: "Data-quality checks for vote disclosures",
@@ -51,20 +51,26 @@ export const MILESTONES: Milestone[] = [
     when: "later",
   },
   {
+    title: "Ballot data for the S&P 500",
+    why: "Ballots for the rest of the S&P 500 are added as their proxy statements arrive.",
+    status: "in-progress",
+    when: "during the 2027 season",
+  },
+  {
     title: "Launch for the 2027 proxy season",
     why: "Upcoming S&P 500 ballots appear as companies file their proxy statements, so shareholders can read them before they vote.",
     status: "next",
     when: "during the 2027 season",
   },
   {
-    title: "Ballot data for the S&P 500",
-    why: "Ballots for the rest of the S&P 500 are added as their proxy statements arrive.",
-    status: "later",
-    when: "during the 2027 season",
-  },
-  {
     title: "2026 ballots for the S&P 500",
     why: "Last season's ballots and results for each company, so this year's votes can be read against them.",
+    status: "later",
+    when: "later",
+  },
+  {
+    title: "Discussion threads, sharing, and accounts",
+    why: "Discussion threads with replies on each ballot item, non-binding polls of what readers think, watchlists, and notifications, with an account to take part.",
     status: "later",
     when: "later",
   },

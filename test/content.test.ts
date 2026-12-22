@@ -294,7 +294,7 @@ describe("EXAMPLES", () => {
 });
 
 describe("MILESTONES", () => {
-  test("the nine from the spec, in order", () => {
+  test("the ten from the spec, in order", () => {
     expect(MILESTONES.map((m) => m.title)).toEqual([
       "Foundations",
       "Ballot data for the S&P 100",
@@ -302,11 +302,13 @@ describe("MILESTONES", () => {
       "Public site with real ballot items",
       "Data-quality checks for vote disclosures",
       "Nonprofit ownership",
-      "Launch for the 2027 proxy season",
       "Ballot data for the S&P 500",
+      "Launch for the 2027 proxy season",
       "2026 ballots for the S&P 500",
+      "Discussion threads, sharing, and accounts",
     ]);
     expect(MILESTONES.map((m) => m.status)).toEqual([
+      "done",
       "done",
       "done",
       "done",
@@ -335,6 +337,17 @@ describe("MILESTONES", () => {
     expect(why("2026 ballots for the S&P 500")).toBe(
       "Last season's ballots and results for each company, so this year's votes can be read against them.",
     );
+    // Spec update 2026-12-21, copy settled with Quinn.
+    expect(why("Discussion threads, sharing, and accounts")).toBe(
+      "Discussion threads with replies on each ballot item, non-binding polls of what readers think, watchlists, and notifications, with an account to take part.",
+    );
+  });
+
+  test("the public site is done in December 2026", () => {
+    const site = MILESTONES.find(
+      (m) => m.title === "Public site with real ballot items",
+    );
+    expect(site).toMatchObject({ status: "done", when: "December 2026" });
   });
 
   test("nonprofit copy claims no status it doesn't have", () => {
