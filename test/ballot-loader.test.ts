@@ -4,11 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const loadBallot = vi.fn();
 const loadCompanies = vi.fn();
 const loadUpcomingItems = vi.fn();
+const opened = vi.fn();
 vi.mock("../app/server/ballot", async (importOriginal) => {
   const real = await importOriginal<typeof import("../app/server/ballot")>();
   return {
     ...real,
-    withDb: (_cf: unknown, run: (db: unknown) => unknown) => run({}),
+    withDb: (_cf: unknown, run: (db: unknown) => unknown) => {
+      opened();
+      return run({});
+    },
     loadBallot: (...args: unknown[]) => loadBallot(...args),
     loadCompanies: (...args: unknown[]) => loadCompanies(...args),
     loadUpcomingItems: (...args: unknown[]) => loadUpcomingItems(...args),
@@ -22,6 +26,7 @@ beforeEach(() => {
   loadBallot.mockReset();
   loadUpcomingItems.mockReset();
   loadCompanies.mockReset();
+  opened.mockReset();
   loadCompanies.mockResolvedValue({ ok: true, value: COMPANIES });
   loadUpcomingItems.mockResolvedValue({
     ok: true,
@@ -126,6 +131,14 @@ describe("Ballot search (spec 2026-12-23)", () => {
     expect(r.init?.headers?.["Cache-Control"]).toBe(PUBLIC);
     expect(r.data.tagged).toEqual([{ ticker: "AAPL", name: "Apple" }]);
   });
+
+  it.each(["/ballot", "/ballot?keyword=report"])(
+    "opens one database client for %s",
+    async (path) => {
+      await load(path);
+      expect(opened).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("drops a company tag that names no published company", async () => {
     await load("/ballot?company=ZZZZ");

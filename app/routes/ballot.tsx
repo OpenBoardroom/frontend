@@ -74,59 +74,78 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     ? Math.min(Number(asked), 1_000_000)
     : 1;
   const q = searchQuery(url);
-  const cf = context.get(cloudflareContext);
+  // One client for every read; a redirect thrown inside still closes it.
+  return withDb(context.get(cloudflareContext), async (db) => {
+    const known = await loadCompanies(db);
+    if (!known.ok) return unavailable(page);
+    const companies = known.value;
+    // A company tag that names no published company is dropped, not shown.
+    const parsed = parseBallot(url);
+    const tagged = parsed.companies.flatMap((t) =>
+      companies.filter((c) => c.ticker === t),
+    );
+    const filters: BallotFilters = {
+      companies: tagged.map((c) => c.ticker),
+      keywords: parsed.keywords,
+    };
 
-  const known = await withDb(cf, (db) => loadCompanies(db));
-  if (!known.ok) return unavailable(page);
-  const companies = known.value;
-  // A company tag that names no published company is dropped, not shown.
-  const parsed = parseBallot(url);
-  const tagged = parsed.companies.flatMap((t) =>
-    companies.filter((c) => c.ticker === t),
-  );
-  const filters: BallotFilters = {
-    companies: tagged.map((c) => c.ticker),
-    keywords: parsed.keywords,
-  };
+    // Typed text becomes a company or keyword tag, back on the first page.
+    const resolved = resolveQuery(asSearch(filters), q, companies, ["company"]);
+    if (resolved.redirect) {
+      throw redirect(ballotHref(resolved.redirect), {
+        status: 302,
+        headers: NO_STORE,
+      });
+    }
 
-  // Typed text becomes a company or keyword tag, back on the first page.
-  const resolved = resolveQuery(asSearch(filters), q, companies, ["company"]);
-  if (resolved.redirect) {
-    throw redirect(ballotHref(resolved.redirect), {
-      status: 302,
-      headers: NO_STORE,
-    });
-  }
-
-  const today = newYorkToday();
-  const searching = filters.keywords.length > 0;
-  const found = searching
-    ? await withDb(cf, (db) => loadUpcomingItems(db, filters, today, page))
-    : await withDb(cf, (db) => loadBallot(db, today, page, filters.companies));
-  if (!found.ok) return unavailable(page);
-  const pages = Math.max(1, Math.ceil(found.value.total / BALLOT_PAGE_SIZE));
-  if (page > pages) {
-    throw redirect(ballotHref(filters, pages), {
-      status: 302,
-      headers: NO_STORE,
-    });
-  }
-  return data<Loaded>(
-    {
-      rows: searching ? null : (found.value.rows as BallotRow[]),
-      items: searching ? (found.value.rows as UpcomingHit[]) : null,
-      filters,
-      companies,
-      tagged,
-      page,
-      pages,
-      tooShort: resolved.tooShort,
-      keywordsFull: resolved.keywordsFull,
-    },
-    // Text that stayed here (too short, or a keyword past the limit) says so
-    // for this visit only.
-    { headers: q ? NO_STORE : pageHeaders(true) },
-  );
+    const today = newYorkToday();
+    const found =
+      filters.keywords.length > 0
+        ? await loadUpcomingItems(db, filters, today, page).then((r) =>
+            r.ok
+              ? {
+                  ok: true as const,
+                  total: r.value.total,
+                  rows: null,
+                  items: r.value.rows,
+                }
+              : r,
+          )
+        : await loadBallot(db, today, page, filters.companies).then((r) =>
+            r.ok
+              ? {
+                  ok: true as const,
+                  total: r.value.total,
+                  rows: r.value.rows,
+                  items: null,
+                }
+              : r,
+          );
+    if (!found.ok) return unavailable(page);
+    const pages = Math.max(1, Math.ceil(found.total / BALLOT_PAGE_SIZE));
+    if (page > pages) {
+      throw redirect(ballotHref(filters, pages), {
+        status: 302,
+        headers: NO_STORE,
+      });
+    }
+    return data<Loaded>(
+      {
+        rows: found.rows,
+        items: found.items,
+        filters,
+        companies,
+        tagged,
+        page,
+        pages,
+        tooShort: resolved.tooShort,
+        keywordsFull: resolved.keywordsFull,
+      },
+      // Text that stayed here (too short, or a keyword past the limit) says so
+      // for this visit only.
+      { headers: q ? NO_STORE : pageHeaders(true) },
+    );
+  });
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {

@@ -663,6 +663,16 @@ for (const js of [true, false]) {
       await expect(page.locator(".tag-keyword")).toHaveText(/proxy/);
     });
 
+    test("a page past the end goes back and keeps the tags", async ({
+      page,
+    }) => {
+      await page.goto("/ballot?company=FIXT&keyword=Auditor&page=9");
+      await expect(page).toHaveURL(/\/ballot\?company=FIXT&keyword=Auditor$/);
+      await expect(page.locator(".tag-company")).toHaveText(/FIXT/);
+      await expect(page.locator(".tag-keyword")).toHaveText(/Auditor/);
+      await expect(proposals(page)).toHaveCount(1);
+    });
+
     test("removing the tag goes back to the whole list", async ({ page }) => {
       await page.goto("/ballot?company=FIXT");
       await page
