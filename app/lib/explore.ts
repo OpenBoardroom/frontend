@@ -1,3 +1,4 @@
+import { BALLOT_SEARCH_LABEL, SEARCH_LABEL } from "~/content/pages";
 import type { BallotFilters, ExploreFilters, Status } from "~/server/ballot";
 
 export type { Status };
@@ -299,3 +300,40 @@ export function resolveQuery(
   if (!keywordsFull && (next !== filters || long)) return { redirect: next };
   return { redirect: null, keywordsFull, tooShort: !keywordsFull };
 }
+
+/** How a page sets up the shared search box (components/SearchFilters). */
+export type SearchConfig = {
+  /** Where the plain form submits, and the page in-flight tags belong to. */
+  action: "/explore" | "/ballot";
+  inputId: string;
+  /** The tag kinds the page allows, for suggestions. */
+  kinds: readonly SuggestionKind[];
+  href: (f: ExploreFilters) => string;
+  parse: (url: URL) => ExploreFilters;
+  label: string;
+  /** The last option's text, before the quoted search text. */
+  titleOption: string;
+  sortLinks: boolean;
+};
+
+export const EXPLORE_SEARCH: SearchConfig = {
+  action: "/explore",
+  inputId: "explore-search",
+  kinds: ALL_KINDS,
+  href: exploreHref,
+  parse: parseExplore,
+  label: SEARCH_LABEL,
+  titleOption: "Search proposal titles for",
+  sortLinks: true,
+};
+
+export const BALLOT_SEARCH: SearchConfig = {
+  action: "/ballot",
+  inputId: "ballot-search",
+  kinds: ["company"],
+  href: (f) => ballotHref(f),
+  parse: (url) => asSearch(parseBallot(url)),
+  label: BALLOT_SEARCH_LABEL,
+  titleOption: "Search upcoming proposal titles for",
+  sortLinks: false,
+};

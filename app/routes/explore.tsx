@@ -1,9 +1,15 @@
-import { data, Link, redirect } from "react-router";
+import { data, redirect } from "react-router";
 import { CompanyList } from "~/components/CompanyList";
-import { ExploreFilters } from "~/components/ExploreFilters";
+import { ProposalList } from "~/components/ProposalList";
+import { SearchFilters } from "~/components/SearchFilters";
 import { Unavailable } from "~/components/Unavailable";
-import { formatDate, newYorkToday } from "~/lib/ballot";
-import { exploreHref, parseExplore, resolveQuery } from "~/lib/explore";
+import { newYorkToday } from "~/lib/ballot";
+import {
+  EXPLORE_SEARCH,
+  exploreHref,
+  parseExplore,
+  resolveQuery,
+} from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
 import {
   type ItemHit,
@@ -116,33 +122,13 @@ function ProposalResults({
   items: { rows: ItemHit[]; more: boolean };
 }) {
   return (
-    <section aria-labelledby="proposal-results" className="title-results">
-      <h2 id="proposal-results">Proposals</h2>
-      {items.rows.length === 0 ? (
-        <p role="status">No proposals match these filters.</p>
-      ) : (
-        <>
-          <ul className="title-list">
-            {items.rows.map((h) => (
-              <li key={`${h.ticker}-${h.meetingDate}-${h.number}`}>
-                <p className="muted">
-                  {h.companyName} · {formatDate(h.meetingDate, "long")} ·
-                  Proposal {h.number}
-                </p>
-                <Link to={`/company/${h.ticker}/${h.meetingDate}/${h.number}`}>
-                  {h.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {items.more ? (
-            <p role="status">
-              Showing the first 50. Add a company to narrow the list.
-            </p>
-          ) : null}
-        </>
-      )}
-    </section>
+    <ProposalList rows={items.rows} empty="No proposals match these filters.">
+      {items.more ? (
+        <p role="status">
+          Showing the first 50. Add a company to narrow the list.
+        </p>
+      ) : null}
+    </ProposalList>
   );
 }
 
@@ -154,7 +140,8 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
     <main className="page">
       <div className="ob record">
         <h1>Explore</h1>
-        <ExploreFilters
+        <SearchFilters
+          config={EXPLORE_SEARCH}
           filters={filters}
           companies={companies}
           listing={items ? "proposals" : "companies"}

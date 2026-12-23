@@ -7,7 +7,12 @@ import {
   EXAMPLES_FINE_PRINT,
 } from "../app/content/examples";
 import { MILESTONES } from "../app/content/milestones";
-import { NAV_LINKS, PAGES, SEARCH_LABEL } from "../app/content/pages";
+import {
+  BALLOT_SEARCH_LABEL,
+  NAV_LINKS,
+  PAGES,
+  SEARCH_LABEL,
+} from "../app/content/pages";
 import { orderProblem, timingProblem } from "../app/lib/roadmap";
 import { meta as ballotMeta } from "../app/routes/ballot";
 import { meta as exploreMeta } from "../app/routes/explore";
@@ -413,6 +418,8 @@ describe("PAGES and navigation", () => {
     expect(SEARCH_LABEL).toBe(
       "Search companies, proposal titles, statuses, or filing types",
     );
+    // Ballot has no status or filing-type tags (spec 2026-12-23).
+    expect(BALLOT_SEARCH_LABEL).toBe("Search companies or proposal titles");
   });
 
   test("the page copy invents no counts", () => {
