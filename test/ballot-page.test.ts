@@ -17,6 +17,18 @@ it("says no meetings are scheduled, and still links Explore, when the list is em
   expect(out).toContain(">Browse companies in Explore</a>");
 });
 
+it("says a tagged company has no upcoming meeting, and links its page", () => {
+  const out = html(
+    createElement(BallotList, {
+      rows: [],
+      tagged: [{ ticker: "AAPL", name: "Apple" }],
+    }),
+  );
+  expect(out).toContain("No upcoming meetings for these companies.");
+  expect(out).toMatch(/<a href="\/company\/AAPL"[^>]*>Apple<\/a>/);
+  expect(out).not.toContain("No meetings are scheduled yet.");
+});
+
 it("lists each meeting with its date, company link, kind, and item count", () => {
   const out = html(
     createElement(BallotList, {
