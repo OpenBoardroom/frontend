@@ -918,13 +918,16 @@ main {
   border-radius: 8px;
 }
 
-.ob .list-card-link:focus-visible {
-  outline: none;
-}
+/* Keyboard focus outlines the whole card; without :has() the link keeps its own. */
+@supports selector(:has(*)) {
+  .ob .list-card-link:focus-visible {
+    outline: none;
+  }
 
-.ob .list-card:has(.list-card-link:focus-visible) {
-  outline: 2px solid var(--ob-link);
-  outline-offset: 2px;
+  .ob .list-card:has(.list-card-link:focus-visible) {
+    outline: 2px solid var(--ob-link);
+    outline-offset: 2px;
+  }
 }
 
 .ob .list-card .side {
