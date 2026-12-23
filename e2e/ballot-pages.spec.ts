@@ -11,8 +11,9 @@ const facts = (page: Page) => page.getByRole("region", { name: "The facts" });
 const discussion = (page: Page) =>
   page.getByRole("region", { name: "The arguments" });
 
+// The company page's card: the wrapper holds the meta row and the <details>.
 const card = (page: Page, title: string) =>
-  page.locator("details.item", { hasText: title });
+  page.locator(".item-card", { hasText: title });
 
 async function noOverflow(page: Page, width: number) {
   const scrollWidth = await page.evaluate(
@@ -307,7 +308,7 @@ for (const js of [true, false]) {
       page,
     }) => {
       await page.goto("/company/COST");
-      const cards = page.locator("details.item");
+      const cards = page.locator(".item-card > details.item");
       await expect(cards).toHaveCount(4);
       for (const c of await cards.all()) {
         await expect(c).not.toHaveAttribute("open");
@@ -316,14 +317,17 @@ for (const js of [true, false]) {
         "Report on Financial Risks and Costs of Climate Commitments";
       const four = card(page, title);
       const name = "Proposal 4, January 15, 2026";
-      await expect(four.locator("summary")).toContainText(
+      await expect(four.locator(".meta-row")).toContainText(
         "Costco Wholesale · January 15, 2026 · Proposal 4",
       );
+      await expect(
+        four.getByRole("link", { name: `Copy link to ${name}` }),
+      ).toHaveAttribute("href", "/company/COST/2026-01-15/4");
       await expect(
         page.getByRole("region", { name: `The facts, ${name}` }),
       ).toBeHidden();
       await four.locator("summary").click();
-      await expect(four).toHaveAttribute("open");
+      await expect(four.locator("details.item")).toHaveAttribute("open");
       await expect(
         page.getByRole("region", { name: `The facts, ${name}` }),
       ).toBeVisible();
@@ -346,6 +350,44 @@ for (const js of [true, false]) {
         "href",
         "https://openboardroom.org/company/BRK-B",
       );
+    });
+
+    test("the copy-link icon copies the item's URL, or leads to it without JavaScript", async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      await page.goto("/company/COST");
+      const link = page.getByRole("link", {
+        name: "Copy link to Proposal 4, January 15, 2026",
+      });
+      if (!js) {
+        await link.click();
+        await expect(page).toHaveURL("/company/COST/2026-01-15/4");
+        return;
+      }
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      // Brown on hover, like the Corrections? flag.
+      await link.hover();
+      await expect(link).toHaveCSS("color", "rgb(122, 59, 59)");
+      await link.click();
+      await expect(page.getByText("Link copied")).toBeVisible();
+      await expect(page.getByText("Link copied")).toHaveCSS(
+        "color",
+        "rgb(61, 107, 47)",
+      );
+      // Copying doesn't navigate, and doesn't open the card.
+      await expect(page).toHaveURL("/company/COST");
+      await expect(
+        card(
+          page,
+          "Report on Financial Risks and Costs of Climate Commitments",
+        ).locator("details"),
+      ).not.toHaveAttribute("open");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        `${baseURL}/company/COST/2026-01-15/4`,
+      );
+      await expect(page.getByText("Link copied")).toBeHidden({ timeout: 4000 });
     });
 
     test("unknown companies and items are 404", async ({ page }) => {

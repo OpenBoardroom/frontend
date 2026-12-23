@@ -261,6 +261,26 @@ describe("ExampleList", () => {
     }
   });
 
+  it("lays each example out as the live card, with a copy link to its anchor", () => {
+    const out = html(createElement(ExampleList));
+    const cards = out.split('<div class="item-card" id="').slice(1);
+    expect(cards).toHaveLength(3);
+    expect(out).not.toContain('<details class="item" id=');
+    for (const c of cards) {
+      const id = c.slice(0, c.indexOf('"'));
+      const above = c.slice(0, c.indexOf('<details class="item">'));
+      expect(above).toContain('class="meta"');
+      expect(above).toMatch(
+        new RegExp(
+          `<a [^>]*href="/#${id}"[^>]*>.*Copy link to the example, Proposal \\d+, [A-Z][a-z]+ \\d+, \\d{4}</span></a>`,
+          "s",
+        ),
+      );
+      const summary = c.slice(c.indexOf("<summary"), c.indexOf("</summary>"));
+      expect(summary).not.toContain("<a ");
+    }
+  });
+
   it("words the result share as the live pages do", () => {
     const out = html(createElement(ExampleList));
     expect(out).toContain("14.2% of votes for or against were for");
@@ -277,9 +297,15 @@ describe("ItemCard", () => {
     const out = html(
       createElement(ItemCard, { page: fixturePage(), today: TODAY }),
     );
-    expect(out.startsWith('<details class="item">')).toBe(true);
+    expect(out.startsWith('<div class="item-card">')).toBe(true);
+    // The meta line and its copy link sit above the summary: axe forbids
+    // interactive content inside <summary>.
+    const above = out.slice(0, out.indexOf('<details class="item">'));
+    expect(above).toContain("Fixture Co · June 1, 2099 · Proposal 2");
+    expect(above).toMatch(
+      /<a [^>]*href="\/company\/FIXT\/2099-06-01\/2"[^>]*>.*Copy link to Proposal 2, June 1, 2099<\/span><\/a>/s,
+    );
     const head = summaryOf(out);
-    expect(head).toContain("Fixture Co · June 1, 2099 · Proposal 2");
     expect(head).toContain("<h3>Ratification of Auditor</h3>");
     expect(head).toContain("Ratify the auditor.");
     expect(head).toContain("Vote on Jun 1");
@@ -300,7 +326,7 @@ describe("ItemCard", () => {
     expect(body).not.toContain("Open this item’s page");
     // Last in the body: a link into the item page's open section.
     expect(body).toMatch(
-      /<a [^>]*href="\/company\/FIXT\/2099-06-01\/2\?correct=1#corrections"[^>]*>.*Corrections\?.*<\/a><\/div><\/details>$/s,
+      /<a [^>]*href="\/company\/FIXT\/2099-06-01\/2\?correct=1#corrections"[^>]*>.*Corrections\?.*<\/a><\/div><\/details><\/div>$/s,
     );
     expect(body).toContain(
       'aria-label="Corrections?, Proposal 2, June 1, 2099"',
@@ -360,6 +386,9 @@ describe("ItemCard", () => {
     );
     expect(out).not.toContain("<details");
     expect(out).toContain("<h1>Ratification of Auditor</h1>");
+    const head = out.slice(0, out.indexOf("<h1>"));
+    expect(head).toContain("Fixture Co · June 1, 2099 · Proposal 2");
+    expect(head).toContain("Copy link to Proposal 2, June 1, 2099");
     expect(out).toContain('aria-label="The facts"');
     expect(out).toContain('aria-label="The arguments"');
     expect(out).not.toContain("Open this item’s page");

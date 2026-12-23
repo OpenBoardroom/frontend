@@ -7,6 +7,7 @@ import {
   type Holder,
 } from "~/content/examples";
 import { formatPct, type HolderGroup, holderGroups } from "~/lib/vote-bar";
+import { CopyLink } from "./CopyLink";
 import { ExternalLink } from "./ExternalLink";
 import { StateIcon } from "./ReportForm";
 import { PowerBar, Swatch, VoteBar } from "./VoteBar";
@@ -310,30 +311,38 @@ function Corrections() {
 
 function ExampleItem({ e }: { e: Example }) {
   return (
-    <details className="item" id={e.id}>
-      <summary>
-        <div className="main">
-          <p className="meta">
-            {e.company} · {e.meeting} · Proposal {e.number}
-          </p>
-          <h3>{e.title}</h3>
-          <p className="sum">{e.question}</p>
-        </div>
-        <div className="mini">
-          {e.result.passed ? "Approved" : "Not approved"} · {e.result.pctFor}%
-          for
-          <VoteBar size="small" pieces={resultPieces(e)} />
-        </div>
-        <Chevron />
-      </summary>
-      <div className="body">
-        <Facts e={e} />
-        <Arguments e={e} />
-        <Distribution e={e} />
-        <Community e={e} />
-        <Corrections />
+    <div className="item-card" id={e.id}>
+      <div className="meta-row">
+        <p className="meta">
+          {e.company} · {e.meeting} · Proposal {e.number}
+        </p>
+        <CopyLink
+          path={`/#${e.id}`}
+          context={`the example, Proposal ${e.number}, ${e.meeting}`}
+        />
       </div>
-    </details>
+      <details className="item">
+        <summary>
+          <div className="main">
+            <h3>{e.title}</h3>
+            <p className="sum">{e.question}</p>
+          </div>
+          <div className="mini">
+            {e.result.passed ? "Approved" : "Not approved"} · {e.result.pctFor}%
+            for
+            <VoteBar size="small" pieces={resultPieces(e)} />
+          </div>
+          <Chevron />
+        </summary>
+        <div className="body">
+          <Facts e={e} />
+          <Arguments e={e} />
+          <Distribution e={e} />
+          <Community e={e} />
+          <Corrections />
+        </div>
+      </details>
+    </div>
   );
 }
 
