@@ -685,7 +685,7 @@ export function loadUpcomingItems(
         f,
       )
         .where(upcoming)
-        .executeTakeFirst(),
+        .executeTakeFirstOrThrow(),
       narrowItems(
         db
           .selectFrom("published_ballot_items")
@@ -709,7 +709,7 @@ export function loadUpcomingItems(
         .execute(),
     ]);
     return {
-      total: Number(counted?.total ?? 0),
+      total: Number(counted.total),
       rows: rows.map((r) => ({
         ticker: must(r.ticker),
         companyName: displayName(must(r.company_name), must(r.ticker)),

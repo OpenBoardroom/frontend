@@ -575,3 +575,133 @@ for (const js of [true, false]) {
     });
   });
 }
+
+// Ballot search (spec 2026-12-23). The seed's only upcoming meeting is FIXT's
+// on June 1, 2099; COST, AAPL and BRK-B have met.
+const BALLOT_LABEL = "Search companies or proposal titles";
+const ballotBox = (page: Page, js: boolean) =>
+  page.getByRole("main").getByRole(js ? "combobox" : "searchbox", {
+    name: BALLOT_LABEL,
+  });
+async function searchBallot(page: Page, text: string, js: boolean) {
+  await ballotBox(page, js).fill(text);
+  await ballotBox(page, js).press("Enter");
+}
+const proposals = (page: Page) => page.locator("main ul.title-list > li");
+
+for (const js of [true, false]) {
+  test.describe(`ballot search, JavaScript ${js ? "on" : "off"}`, () => {
+    test.use({ javaScriptEnabled: js });
+
+    test("a ticker narrows the meetings to that company", async ({ page }) => {
+      await page.goto("/ballot");
+      await expect(ballotBox(page, js)).toHaveAttribute(
+        "placeholder",
+        `${BALLOT_LABEL}…`,
+      );
+      await searchBallot(page, "fixt", js);
+      await expect(page).toHaveURL(/\/ballot\?company=FIXT$/);
+      await expect(page.locator(".tag-company")).toHaveText(/FIXT/);
+      await expect(
+        page.getByRole("listitem").filter({ hasText: "June 1, 2099" }),
+      ).toContainText("Fixture Upcoming");
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        "https://openboardroom.org/ballot?company=FIXT",
+      );
+    });
+
+    test("a keyword lists the matching upcoming proposals", async ({
+      page,
+    }) => {
+      await page.goto("/ballot");
+      await searchBallot(page, "Auditor", js);
+      await expect(page).toHaveURL(/\/ballot\?keyword=Auditor$/);
+      await expect(
+        page.getByRole("heading", { name: "Proposals" }),
+      ).toBeVisible();
+      await expect(proposals(page)).toHaveCount(1);
+      await expect(proposals(page).first()).toContainText("Fixture Upcoming");
+      await expect(proposals(page).first()).toContainText(
+        "June 1, 2099 · Proposal 2",
+      );
+      await expect(
+        proposals(page)
+          .first()
+          .getByRole("link", { name: "Ratification of Auditor" }),
+      ).toHaveAttribute("href", "/company/FIXT/2099-06-01/2");
+    });
+
+    test("a keyword found only at past meetings finds nothing here", async ({
+      page,
+    }) => {
+      await page.goto("/ballot");
+      await searchBallot(page, "Climate", js);
+      await expect(
+        page.getByText("No upcoming proposals match these filters."),
+      ).toBeVisible();
+    });
+
+    test("a company with no upcoming meeting links its page", async ({
+      page,
+    }) => {
+      await page.goto("/ballot");
+      await searchBallot(page, "Apple", js);
+      await expect(page).toHaveURL(/\/ballot\?company=AAPL$/);
+      await expect(
+        page.getByText("No upcoming meetings for these companies."),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("main").getByRole("link", { name: "Apple" }),
+      ).toHaveAttribute("href", "/company/AAPL");
+    });
+
+    test("a filing-type word is a keyword on Ballot", async ({ page }) => {
+      await page.goto("/ballot");
+      await searchBallot(page, "proxy", js);
+      await expect(page).toHaveURL(/\/ballot\?keyword=proxy$/);
+      await expect(page.locator(".tag-keyword")).toHaveText(/proxy/);
+    });
+
+    test("removing the tag goes back to the whole list", async ({ page }) => {
+      await page.goto("/ballot?company=FIXT");
+      await page
+        .getByRole(js ? "button" : "link", { name: "Remove filter FIXT" })
+        .click();
+      await expect(page).toHaveURL(/\/ballot$/);
+      await expect(page.locator(".tag")).toHaveCount(0);
+    });
+
+    test("suggests companies only, and searches upcoming titles", async ({
+      page,
+    }) => {
+      test.skip(!js, "suggestions need JavaScript");
+      await page.goto("/ballot");
+      await ballotBox(page, js).fill("pro");
+      const list = page.getByRole("listbox", { name: "Suggestions" });
+      await expect(list.getByRole("option", { name: /Proxy/ })).toHaveCount(0);
+      await expect(list.getByRole("option").last()).toHaveText(
+        "Search upcoming proposal titles for 'pro'",
+      );
+      await ballotBox(page, js).fill("fix");
+      await expect(list.getByRole("option", { name: /FIXT/ })).toBeVisible();
+      await ballotBox(page, js).press("ArrowDown");
+      await ballotBox(page, js).press("Enter");
+      await expect(page).toHaveURL(/\/ballot\?company=FIXT$/);
+      await expect(page.locator(".tag-company")).toHaveText(/FIXT/);
+    });
+
+    test("search results pass axe at 360 and 1280 pixels", async ({ page }) => {
+      test.skip(!js, "axe needs JavaScript");
+      for (const path of ["/ballot?keyword=Auditor", "/ballot?company=AAPL"]) {
+        for (const width of [360, 1280]) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.goto(path);
+          const results = await new AxeBuilder({ page }).analyze();
+          expect(results.violations, `${path} at ${width}`).toEqual([]);
+          await noOverflow(page, width);
+        }
+      }
+    });
+  });
+}

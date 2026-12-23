@@ -3,6 +3,7 @@ import {
   addKeyword,
   addMatch,
   asSearch,
+  BALLOT_SEARCH,
   ballotHref,
   exactMatch,
   exploreHref,
@@ -366,6 +367,12 @@ describe("company-only matching", () => {
       ticker: "AAPL",
     });
   });
+  it("leaves companies out when the kinds do", () => {
+    expect(exactMatch("aapl", cos, ["form", "status"])).toBeNull();
+    expect(suggestQuery("a", cos, 8, ["status"])).toEqual([
+      { kind: "status", status: "active" },
+    ]);
+  });
   it("suggests companies only", () => {
     expect(suggestQuery("a", cos, 8, ["company"]).map((s) => s.kind)).toEqual([
       "company",
@@ -411,5 +418,34 @@ describe("resolveQuery", () => {
   it("drops a repeated keyword by redirecting to the same filters", () => {
     const one = { ...none, keywords: ["report"] };
     expect(resolveQuery(one, "Report", cos)).toEqual({ redirect: one });
+  });
+});
+
+describe("BALLOT_SEARCH", () => {
+  it("writes Ballot addresses, leaving out what Ballot can't filter by", () => {
+    expect(
+      BALLOT_SEARCH.href({
+        companies: ["AAPL"],
+        forms: ["proxy"],
+        statuses: ["active"],
+        keywords: ["report"],
+        sort: "az",
+      }),
+    ).toBe("/ballot?company=AAPL&keyword=report");
+  });
+  it("reads a Ballot address into the search box's shape", () => {
+    expect(
+      BALLOT_SEARCH.parse(
+        new URL(
+          "https://openboardroom.org/ballot?company=AAPL&status=active&page=2",
+        ),
+      ),
+    ).toEqual({
+      companies: ["AAPL"],
+      forms: [],
+      statuses: [],
+      keywords: [],
+      sort: "latest",
+    });
   });
 });
