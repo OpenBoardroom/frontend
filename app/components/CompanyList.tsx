@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { ListCard } from "~/components/ListCard";
 import { kindLabel } from "~/lib/ballot";
 import type { ExploreRow } from "~/server/ballot";
 
@@ -15,10 +15,13 @@ export function CompanyList({
       <ul className="explore-list">
         {rows.map((r) => (
           <li key={r.ticker}>
-            {r.label && `${r.label.text} · `}
-            <Link to={`/company/${r.ticker}`}>{r.name}</Link> ({r.ticker}) ·{" "}
-            {r.meetingDate.slice(0, 4)} {kindLabel(r.kind).toLowerCase()} ·{" "}
-            {r.itemCount} {r.itemCount === 1 ? "item" : "items"}
+            <ListCard
+              to={`/company/${r.ticker}`}
+              meta={`${r.ticker} · ${r.meetingDate.slice(0, 4)} ${kindLabel(r.kind).toLowerCase()}`}
+              title={r.name}
+              sum={`${r.itemCount} ${r.itemCount === 1 ? "item" : "items"}`}
+              side={r.label?.text}
+            />
           </li>
         ))}
       </ul>

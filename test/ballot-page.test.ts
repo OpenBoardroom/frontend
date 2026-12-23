@@ -29,21 +29,21 @@ it("says a tagged company has no upcoming meeting, and links its page", () => {
   expect(out).not.toContain("No meetings are scheduled yet.");
 });
 
-it("lists each meeting with its date, company link, kind, and item count", () => {
+it("draws each meeting as a card: ticker and kind, name and date, items, proxy date", () => {
   const out = html(
     createElement(BallotList, {
       rows: [
         {
           ticker: "FIXT",
-          name: "Fixture Upcoming Co (FIXT)",
+          name: "Fixture Upcoming",
           meetingDate: "2099-06-01",
           kind: "annual",
           itemCount: 2,
-          proxyFiledAt: null,
+          proxyFiledAt: new Date("2099-04-01T12:00:00Z"),
         },
         {
           ticker: "ONE",
-          name: "One Item Co (ONE)",
+          name: "One Item",
           meetingDate: "2099-06-02",
           kind: "special",
           itemCount: 1,
@@ -53,14 +53,17 @@ it("lists each meeting with its date, company link, kind, and item count", () =>
     }),
   );
   expect(out).not.toContain("No meetings are scheduled yet.");
+  expect(out.match(/class="list-card"/g)).toHaveLength(2);
+  expect(out).toContain('<p class="meta">FIXT · Annual meeting</p>');
   expect(out).toMatch(
-    /<a href="\/company\/FIXT"[^>]*>Fixture Upcoming Co \(FIXT\)<\/a>/,
+    /<a class="list-card-link" href="\/company\/FIXT"[^>]*>Fixture Upcoming · <span class="date">June 1, 2099<\/span><\/a>/,
   );
-  expect(out).toContain("June 1, 2099");
-  expect(out).toContain("Annual meeting");
-  expect(out).toContain("2 items");
-  expect(out).toContain("Special meeting");
-  expect(out).toContain("1 item<");
+  expect(out).toContain('<p class="sum">2 items</p>');
+  expect(out).toContain('<p class="side">Proxy filed Apr 1, 2099</p>');
+  expect(out).toContain('<p class="meta">ONE · Special meeting</p>');
+  expect(out).toContain('<p class="sum">1 item</p>');
+  // No proxy date: no side text, rather than "null".
+  expect(out.match(/class="side"/g)).toHaveLength(1);
 });
 
 it("the footer links the revision history", () => {
