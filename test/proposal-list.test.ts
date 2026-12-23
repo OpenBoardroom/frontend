@@ -13,6 +13,7 @@ const ROW = {
   meetingDate: "2026-05-02",
   number: "2",
   title: "Report on Political Contributions",
+  withdrawn: false,
 };
 
 describe("ProposalList", () => {

@@ -39,6 +39,7 @@ it("lists each meeting with its date, company link, kind, and item count", () =>
           meetingDate: "2099-06-01",
           kind: "annual",
           itemCount: 2,
+          proxyFiledAt: null,
         },
         {
           ticker: "ONE",
@@ -46,6 +47,7 @@ it("lists each meeting with its date, company link, kind, and item count", () =>
           meetingDate: "2099-06-02",
           kind: "special",
           itemCount: 1,
+          proxyFiledAt: null,
         },
       ],
     }),

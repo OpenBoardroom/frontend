@@ -248,6 +248,7 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
         meetingDate: "2026-01-15",
         number: "4",
         title: "Report on Financial Risks and Costs of Climate Commitments",
+        withdrawn: false,
       },
     ]);
   });
@@ -425,5 +426,24 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     const cos = await value(loadCompanies(db));
     expect(cos.map((c) => c.ticker)).toEqual(["AAPL", "BRK-B", "COST", "FIXT"]);
     expect(cos).toEqual((await value(loadExplore(db, none))).companies);
+  });
+
+  it("gives each upcoming meeting its proxy filing date", async () => {
+    const { rows } = await value(loadBallot(db, "2026-12-04", 1));
+    expect(rows[0]?.proxyFiledAt?.toISOString()).toBe(
+      "2099-04-01T12:00:00.000Z",
+    );
+  });
+
+  it("marks Explore's withdrawn proposals", async () => {
+    const r = await value(
+      loadItems(db, { ...none, keywords: ["Report"] }, "2026-12-06"),
+    );
+    expect(r.rows.map((h) => [h.ticker, h.number, h.withdrawn])).toEqual([
+      ["BRK-B", "2", true],
+      ["BRK-B", "4", false],
+      ["AAPL", "5", false],
+      ["COST", "4", false],
+    ]);
   });
 });
