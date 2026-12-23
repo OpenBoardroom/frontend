@@ -255,53 +255,6 @@ main {
   background: var(--ob-surface);
 }
 
-/* The company page's card: the wrapper draws the box, so the meta row can sit
-   above <summary> (no interactive content inside it). */
-.ob .item-card > details.item {
-  border: 0;
-  margin: 0;
-  background: none;
-}
-
-.ob .item-card > .meta-row {
-  padding: 12px 14px 0;
-}
-
-.ob .item-card > details.item > summary {
-  padding-top: 2px;
-}
-
-.ob .meta-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ob .copy-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ob-muted);
-}
-
-.ob .copy-link a {
-  display: inline-flex;
-  padding: 3px;
-  font-size: 14px;
-  border-radius: 4px;
-  color: var(--ob-muted);
-}
-
-/* Brown on hover, like the Corrections? flag. */
-.ob .copy-link a:hover {
-  color: var(--ob-link);
-}
-
-.ob .copy-done {
-  color: var(--ob-success);
-}
-
 .ob summary {
   list-style: none;
   cursor: pointer;
@@ -1165,4 +1118,52 @@ main {
   gap: 16px;
   align-items: baseline;
   margin: 16px 0;
+}
+
+/* The copy-link icon after an item card's meta line. */
+.ob .meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ob .copy-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ob-muted);
+}
+
+.ob .copy-link a {
+  display: inline-flex;
+  padding: 3px;
+  font-size: 14px;
+  border-radius: 4px;
+  color: var(--ob-muted);
+}
+
+/* Brown on hover, like the Corrections? flag. */
+.ob .copy-link a:hover {
+  color: var(--ob-link);
+}
+
+.ob .copy-done {
+  color: var(--ob-success);
+}
+
+/* The closed card: the wrapper draws the box, so the meta row and its icon can
+   sit above <summary> (no interactive content inside it). */
+.ob .item-card > .meta-row {
+  padding: 12px 14px 0;
+}
+
+.ob .item-card > details.item {
+  border: 0;
+  margin: 0;
+  background: none;
+}
+
+.ob .item-card > details.item > summary {
+  padding-top: 2px;
 }
