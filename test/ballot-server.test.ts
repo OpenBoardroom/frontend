@@ -9,11 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ITEM_ORDER,
   loadBallot,
+  loadCompanies,
   loadCompany,
   loadCorrections,
   loadExplore,
   loadItem,
   loadItems,
+  loadUpcomingItems,
   pageHeaders,
   withDb,
 } from "../app/server/ballot";
@@ -59,6 +61,17 @@ const loaders: [string, (db: Kysely<DB>) => Promise<{ ok: boolean }>][] = [
       }),
   ],
   ["loadCorrections", (db) => loadCorrections(db)],
+  ["loadCompanies", (db) => loadCompanies(db)],
+  [
+    "loadUpcomingItems",
+    (db) =>
+      loadUpcomingItems(
+        db,
+        { companies: [], keywords: ["report"] },
+        "2026-12-04",
+        1,
+      ),
+  ],
   [
     "loadItems",
     (db) =>

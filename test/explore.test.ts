@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   addKeyword,
   addMatch,
+  asSearch,
+  BALLOT_SEARCH,
+  ballotHref,
   exactMatch,
   exploreHref,
+  parseBallot,
   parseExplore,
+  resolveQuery,
   suggestQuery,
   titlePattern,
 } from "../app/lib/explore";
@@ -325,5 +330,122 @@ describe("keyword cleaning", () => {
   it("never leaves a space where the 200-character cut lands", () => {
     const k = parse(`?keyword=${"x".repeat(199)}%20yy`).keywords[0] ?? "";
     expect(k).toBe("x".repeat(199));
+  });
+});
+
+describe("Ballot filters", () => {
+  const u = (qs: string) => new URL(`https://openboardroom.org/ballot${qs}`);
+  it("keeps companies and keywords only", () => {
+    expect(
+      parseBallot(
+        u(
+          "?company=aapl&company=AAPL&keyword=Climate&form=proxy&status=active&sort=az&company=bad!",
+        ),
+      ),
+    ).toEqual({ companies: ["AAPL"], keywords: ["Climate"] });
+  });
+  it("writes company, keyword, then page, leaving out page 1", () => {
+    expect(ballotHref({ companies: [], keywords: [] })).toBe("/ballot");
+    expect(ballotHref({ companies: [], keywords: [] }, 1)).toBe("/ballot");
+    expect(
+      ballotHref({ companies: ["AAPL"], keywords: ["Climate Risk"] }, 2),
+    ).toBe("/ballot?company=AAPL&keyword=Climate+Risk&page=2");
+  });
+  it("round-trips", () => {
+    const f = { companies: ["BRK-B", "AAPL"], keywords: ["report", "China"] };
+    expect(parseBallot(u(ballotHref(f).slice("/ballot".length)))).toEqual(f);
+  });
+});
+
+describe("company-only matching", () => {
+  const cos = [{ ticker: "AAPL", name: "Apple" }];
+  it("treats filing types and statuses as text", () => {
+    expect(exactMatch("proxy", cos, ["company"])).toBeNull();
+    expect(exactMatch("active", cos, ["company"])).toBeNull();
+    expect(exactMatch("aapl", cos, ["company"])).toEqual({
+      kind: "company",
+      ticker: "AAPL",
+    });
+  });
+  it("leaves companies out when the kinds do", () => {
+    expect(exactMatch("aapl", cos, ["form", "status"])).toBeNull();
+    expect(suggestQuery("a", cos, 8, ["status"])).toEqual([
+      { kind: "status", status: "active" },
+    ]);
+  });
+  it("suggests companies only", () => {
+    expect(suggestQuery("a", cos, 8, ["company"]).map((s) => s.kind)).toEqual([
+      "company",
+    ]);
+    // "active" is a status, so the default kinds suggest it.
+    expect(suggestQuery("a", cos).map((s) => s.kind)).toContain("status");
+  });
+});
+
+describe("resolveQuery", () => {
+  const none = asSearch({ companies: [], keywords: [] });
+  const cos = [{ ticker: "AAPL", name: "Apple" }];
+  it("does nothing without text", () => {
+    expect(resolveQuery(none, "", cos)).toEqual({
+      redirect: null,
+      keywordsFull: false,
+      tooShort: false,
+    });
+  });
+  it("turns a company name into a company tag", () => {
+    expect(resolveQuery(none, "apple", cos, ["company"])).toEqual({
+      redirect: { ...none, companies: ["AAPL"] },
+    });
+  });
+  it("turns other text into a keyword", () => {
+    expect(resolveQuery(none, "proxy", cos, ["company"])).toEqual({
+      redirect: { ...none, keywords: ["proxy"] },
+    });
+  });
+  it("stays, saying so, on too-short text or a sixth keyword", () => {
+    expect(resolveQuery(none, "a", cos)).toEqual({
+      redirect: null,
+      keywordsFull: false,
+      tooShort: true,
+    });
+    const five = { ...none, keywords: ["aa", "bb", "cc", "dd", "ee"] };
+    expect(resolveQuery(five, "ff", cos)).toEqual({
+      redirect: null,
+      keywordsFull: true,
+      tooShort: false,
+    });
+  });
+  it("drops a repeated keyword by redirecting to the same filters", () => {
+    const one = { ...none, keywords: ["report"] };
+    expect(resolveQuery(one, "Report", cos)).toEqual({ redirect: one });
+  });
+});
+
+describe("BALLOT_SEARCH", () => {
+  it("writes Ballot addresses, leaving out what Ballot can't filter by", () => {
+    expect(
+      BALLOT_SEARCH.href({
+        companies: ["AAPL"],
+        forms: ["proxy"],
+        statuses: ["active"],
+        keywords: ["report"],
+        sort: "az",
+      }),
+    ).toBe("/ballot?company=AAPL&keyword=report");
+  });
+  it("reads a Ballot address into the search box's shape", () => {
+    expect(
+      BALLOT_SEARCH.parse(
+        new URL(
+          "https://openboardroom.org/ballot?company=AAPL&status=active&page=2",
+        ),
+      ),
+    ).toEqual({
+      companies: ["AAPL"],
+      forms: [],
+      statuses: [],
+      keywords: [],
+      sort: "latest",
+    });
   });
 });

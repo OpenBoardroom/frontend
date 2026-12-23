@@ -1,4 +1,9 @@
-import { type Kysely, type Selectable, sql } from "kysely";
+import {
+  type Kysely,
+  type Selectable,
+  type SelectQueryBuilder,
+  sql,
+} from "kysely";
 import {
   displayName,
   filingLabel,
@@ -46,6 +51,9 @@ export async function withDb<T, D = DB>(
 
 /** Where a proposal stands: withdrawn, vote ahead, vote held but unreported, or reported. */
 export type Status = "withdrawn" | "active" | "pending" | "closed";
+
+/** Ballot's filters: no status or filing type, since every meeting is upcoming. */
+export type BallotFilters = { companies: string[]; keywords: string[] };
 
 export type ExploreFilters = {
   companies: string[];
@@ -438,6 +446,21 @@ function statusSql(st: Status, today: string) {
   }
 }
 
+/** Items whose title has every keyword, at any of the companies. */
+function narrowItems<O>(
+  q: SelectQueryBuilder<DB, "published_ballot_items", O>,
+  f: BallotFilters,
+): SelectQueryBuilder<DB, "published_ballot_items", O> {
+  let out = q;
+  for (const k of f.keywords) {
+    out = out.where(sql<boolean>`title ~* ${titlePattern(k)}`);
+  }
+  if (f.companies.length > 0) {
+    out = out.where(sql<string>`upper(ticker)`, "in", f.companies.map(upper));
+  }
+  return out;
+}
+
 /**
  * Published proposals bounded by every filter: any of the companies, any of
  * the statuses, every keyword at the start of a word in the title
@@ -451,15 +474,12 @@ export function loadItems(
   today: string,
 ): Promise<DbResult<{ rows: ItemHit[]; more: boolean }>> {
   return query(db, async (db) => {
-    let q = db
-      .selectFrom("published_ballot_items")
-      .select(["ticker", "company_name", "number", "title", DATE.as("date")]);
-    for (const k of f.keywords) {
-      q = q.where(sql<boolean>`title ~* ${titlePattern(k)}`);
-    }
-    if (f.companies.length > 0) {
-      q = q.where(sql<string>`upper(ticker)`, "in", f.companies.map(upper));
-    }
+    let q = narrowItems(
+      db
+        .selectFrom("published_ballot_items")
+        .select(["ticker", "company_name", "number", "title", DATE.as("date")]),
+      f,
+    );
     // Every item comes from a proxy, so only Results alone narrows.
     if (f.forms.includes("results") && !f.forms.includes("proxy")) {
       q = q.where(HAS_RESULT);
@@ -497,17 +517,23 @@ export const BALLOT_PAGE_SIZE = 50;
 
 /**
  * One page (from 1) of the meetings on or after `today` (YYYY-MM-DD, New
- * York's date), soonest first, with how many there are in all.
+ * York's date), soonest first, with how many there are in all. With
+ * `companies`, only theirs.
  */
 export function loadBallot(
   db: Kysely<DB>,
   today: string,
   page: number,
+  companies: string[] = [],
 ): Promise<DbResult<{ rows: BallotRow[]; total: number }>> {
+  const companyFilter =
+    companies.length > 0
+      ? sql`and upper(m.ticker) in (${sql.join(companies.map(upper))})`
+      : sql``;
   return query(db, async (db) => {
     const counted = await sql<{ total: string }>`
-      select count(*) as total from published_meetings
-      where meeting_date >= ${today}::date`.execute(db);
+      select count(*) as total from published_meetings m
+      where m.meeting_date >= ${today}::date ${companyFilter}`.execute(db);
     const rows = await sql<{
       ticker: string;
       company_name: string;
@@ -519,7 +545,7 @@ export function loadBallot(
              m.kind, count(i.id) as item_count
       from published_meetings m
       left join published_ballot_items i on i.meeting_id = m.id
-      where m.meeting_date >= ${today}::date
+      where m.meeting_date >= ${today}::date ${companyFilter}
       group by m.id, m.ticker, m.company_name, m.meeting_date, m.kind
       order by m.meeting_date, m.ticker, m.id
       limit ${BALLOT_PAGE_SIZE} offset ${(page - 1) * BALLOT_PAGE_SIZE}`.execute(
@@ -593,11 +619,7 @@ export function loadExplore(
         from agg a join latest l on l.ticker = a.ticker
         where true ${companyFilter} ${kindFilter}
         order by ${key} desc nulls last, a.ticker`.execute(db),
-      db
-        .selectFrom("published_meetings")
-        .select(["ticker", "company_name"])
-        .distinct()
-        .execute(),
+      companyList(db),
     ]);
     const forms =
       f.forms.length === 0 ? (["proxy", "results"] as const) : f.forms;
@@ -612,16 +634,90 @@ export function loadExplore(
       }),
     );
     if (f.sort === "az") out.sort((a, b) => a.name.localeCompare(b.name));
-    const byName = (a: { name: string }, b: { name: string }) =>
-      a.name.localeCompare(b.name);
+    return { rows: out, companies: all };
+  });
+}
+
+/** Every company with a published meeting, by display name. */
+async function companyList(
+  db: Kysely<DB>,
+): Promise<{ ticker: string; name: string }[]> {
+  const rows = await db
+    .selectFrom("published_meetings")
+    .select(["ticker", "company_name"])
+    .distinct()
+    .execute();
+  return rows
+    .map((c) => ({
+      ticker: must(c.ticker),
+      name: displayName(must(c.company_name), must(c.ticker)),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Every company with a published meeting, for search suggestions. */
+export function loadCompanies(
+  db: Kysely<DB>,
+): Promise<DbResult<{ ticker: string; name: string }[]>> {
+  return query(db, companyList);
+}
+
+export type UpcomingHit = ItemHit & { withdrawn: boolean };
+
+/**
+ * One page (from 1) of the proposals at meetings on or after `today` whose
+ * title has every keyword, at any of the companies, soonest first, with how
+ * many there are in all. Withdrawn ones are included, marked.
+ */
+export function loadUpcomingItems(
+  db: Kysely<DB>,
+  f: BallotFilters,
+  today: string,
+  page: number,
+): Promise<DbResult<{ rows: UpcomingHit[]; total: number }>> {
+  return query(db, async (db) => {
+    const upcoming = sql<boolean>`meeting_date >= ${today}::date`;
+    const [counted, rows] = await Promise.all([
+      narrowItems(
+        db
+          .selectFrom("published_ballot_items")
+          .select(sql<string>`count(*)`.as("total")),
+        f,
+      )
+        .where(upcoming)
+        .executeTakeFirstOrThrow(),
+      narrowItems(
+        db
+          .selectFrom("published_ballot_items")
+          .select([
+            "ticker",
+            "company_name",
+            "number",
+            "title",
+            "status",
+            DATE.as("date"),
+          ]),
+        f,
+      )
+        .where(upcoming)
+        .orderBy("meeting_date")
+        .orderBy("ticker")
+        .orderBy(ITEM_ORDER)
+        .orderBy("id")
+        .limit(BALLOT_PAGE_SIZE)
+        .offset((page - 1) * BALLOT_PAGE_SIZE)
+        .execute(),
+    ]);
     return {
-      rows: out,
-      companies: all
-        .map((c) => ({
-          ticker: must(c.ticker),
-          name: displayName(must(c.company_name), must(c.ticker)),
-        }))
-        .sort(byName),
+      total: Number(counted.total),
+      rows: rows.map((r) => ({
+        ticker: must(r.ticker),
+        companyName: displayName(must(r.company_name), must(r.ticker)),
+        meetingDate: r.date,
+        number: must(r.number),
+        title: must(r.title),
+        withdrawn: r.status === "withdrawn",
+      })),
     };
   });
 }

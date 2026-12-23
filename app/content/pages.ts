@@ -15,6 +15,9 @@ export const NAV_LINKS: readonly NavLink[] = [
 export const SEARCH_LABEL =
   "Search companies, proposal titles, statuses, or filing types";
 
+/** Ballot's box: every meeting is upcoming, so no status or filing type. */
+export const BALLOT_SEARCH_LABEL = "Search companies or proposal titles";
+
 export const PAGES: { roadmap: Page } = {
   // Spec 2026-11-29-roadmap-page-design.md.
   roadmap: {

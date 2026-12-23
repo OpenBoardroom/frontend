@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useNavigation } from "react-router";
-import { SEARCH_LABEL } from "~/content/pages";
 import {
   addMatch,
-  exploreHref,
-  parseExplore,
+  type SearchConfig,
   STATUS_NAME,
   type Suggestion,
   suggestQuery,
@@ -84,7 +82,8 @@ const suggestionKey = (s: Suggestion) =>
   s.kind === "company" ? s.ticker : s.kind === "form" ? s.form : s.status;
 
 /**
- * The filter tags, the search box, and the sort links. All of it works
+ * The filter tags, the search box, and (on Explore) the sort links, set up
+ * per page by a `SearchConfig`. All of it works
  * without JavaScript: the tags are links, the box is a GET form that carries
  * the current filters, and the server turns its text into a tag.
  *
@@ -93,14 +92,16 @@ const suggestionKey = (s: Suggestion) =>
  * navigate client-side to the same addresses the plain form would reach. The
  * server renders the plain form, so the first client render must match it.
  */
-export function ExploreFilters({
+export function SearchFilters({
+  config,
   filters: loaded,
   companies,
   listing,
 }: {
+  config: SearchConfig;
   filters: Filters;
   companies: { ticker: string; name: string }[];
-  /** Proposals have a fixed order, so the sort links show only for companies. */
+  /** Proposals have a fixed order, so sort links show only for companies. */
   listing: "companies" | "proposals";
 }) {
   const navigate = useNavigate();
@@ -108,8 +109,8 @@ export function ExploreFilters({
   // tags appear at once and two quick additions both land.
   const heading = useNavigation().location;
   const filters =
-    heading?.pathname === "/explore"
-      ? parseExplore(new URL(heading.search, "https://openboardroom.org"))
+    heading?.pathname === config.action
+      ? config.parse(new URL(heading.search, "https://openboardroom.org"))
       : loaded;
   const listId = useId();
   const [enhanced, setEnhanced] = useState(false);
@@ -121,7 +122,9 @@ export function ExploreFilters({
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => setEnhanced(true), []);
 
-  const suggestions = enhanced ? suggestQuery(text, companies) : [];
+  const suggestions = enhanced
+    ? suggestQuery(text, companies, 8, config.kinds)
+    : [];
   const query = text.trim();
   // The last option searches proposal titles for the text as typed.
   const count = suggestions.length + (query ? 1 : 0);
@@ -129,7 +132,7 @@ export function ExploreFilters({
   const optionId = (i: number) => `${listId}-opt-${i}`;
 
   function add(s: Suggestion) {
-    navigate(exploreHref(addMatch(filters, s)));
+    navigate(config.href(addMatch(filters, s)));
     setText("");
     setOpen(false);
     setActive(-1);
@@ -182,7 +185,7 @@ export function ExploreFilters({
     <>
       <form
         method="get"
-        action="/explore"
+        action={config.action}
         className="explore-form"
         onSubmit={onSubmit}
         ref={form}
@@ -194,7 +197,7 @@ export function ExploreFilters({
               key={`c-${c}`}
               kind="company"
               label={c}
-              removeHref={exploreHref({
+              removeHref={config.href({
                 ...filters,
                 companies: filters.companies.filter((x) => x !== c),
               })}
@@ -207,7 +210,7 @@ export function ExploreFilters({
               key={`f-${f}`}
               kind="form"
               label={FORM_LABEL[f]}
-              removeHref={exploreHref({
+              removeHref={config.href({
                 ...filters,
                 forms: filters.forms.filter((x) => x !== f),
               })}
@@ -220,7 +223,7 @@ export function ExploreFilters({
               key={`s-${st}`}
               kind="status"
               label={STATUS_NAME[st]}
-              removeHref={exploreHref({
+              removeHref={config.href({
                 ...filters,
                 statuses: filters.statuses.filter((x) => x !== st),
               })}
@@ -233,7 +236,7 @@ export function ExploreFilters({
               key={`k-${k}`}
               kind="keyword"
               label={k}
-              removeHref={exploreHref({
+              removeHref={config.href({
                 ...filters,
                 keywords: filters.keywords.filter((x) => x !== k),
               })}
@@ -257,16 +260,16 @@ export function ExploreFilters({
         {filters.sort === "az" && (
           <input type="hidden" name="sort" value="az" />
         )}
-        <label className="visually-hidden" htmlFor="explore-search">
-          {SEARCH_LABEL}
+        <label className="visually-hidden" htmlFor={config.inputId}>
+          {config.label}
         </label>
         <div className="combobox">
           <input
-            id="explore-search"
+            id={config.inputId}
             ref={search}
             name="q"
             type="search"
-            placeholder={`${SEARCH_LABEL}…`}
+            placeholder={`${config.label}…`}
             maxLength={200}
             autoComplete="off"
             {...(enhanced && {
@@ -318,7 +321,7 @@ export function ExploreFilters({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={searchTitles}
                 >
-                  Search proposal titles for '<bdi>{query}</bdi>'
+                  {config.titleOption} '<bdi>{query}</bdi>'
                 </div>
               ) : null}
             </div>
@@ -326,13 +329,13 @@ export function ExploreFilters({
         </div>
         <button type="submit">Add filter</button>
       </form>
-      {listing === "companies" ? (
+      {config.sortLinks && listing === "companies" ? (
         <p>
           Sorted by:{" "}
           {filters.sort === "latest" ? (
             <b aria-current="true">Latest filing</b>
           ) : (
-            <Link to={exploreHref({ ...filters, sort: "latest" })}>
+            <Link to={config.href({ ...filters, sort: "latest" })}>
               Latest filing
             </Link>
           )}{" "}
@@ -340,7 +343,7 @@ export function ExploreFilters({
           {filters.sort === "az" ? (
             <b aria-current="true">A–Z</b>
           ) : (
-            <Link to={exploreHref({ ...filters, sort: "az" })}>A–Z</Link>
+            <Link to={config.href({ ...filters, sort: "az" })}>A–Z</Link>
           )}
         </p>
       ) : null}

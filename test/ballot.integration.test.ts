@@ -3,11 +3,13 @@ import { itemStatus } from "../app/lib/ballot";
 import type { ExploreFilters, ItemHit, Status } from "../app/server/ballot";
 import {
   loadBallot,
+  loadCompanies,
   loadCompany,
   loadCorrections,
   loadExplore,
   loadItem,
   loadItems,
+  loadUpcomingItems,
 } from "../app/server/ballot";
 import { createDb } from "../app/server/db/client";
 
@@ -371,5 +373,57 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
       expect(got, st).toEqual(want);
       expect(want.length, st).toBeGreaterThan(0);
     }
+  });
+
+  const report = { companies: [], keywords: ["Report"] };
+  it("lists upcoming proposals soonest first, withdrawn ones marked", async () => {
+    const { rows, total } = await value(
+      loadUpcomingItems(db, report, "2026-01-01", 1),
+    );
+    expect(total).toBe(4);
+    expect(rows.map((r) => [r.ticker, r.number, r.withdrawn])).toEqual([
+      ["COST", "4", false],
+      ["AAPL", "5", false],
+      ["BRK-B", "2", true],
+      ["BRK-B", "4", false],
+    ]);
+    expect(rows[0]).toMatchObject({
+      meetingDate: "2026-01-15",
+      title: "Report on Financial Risks and Costs of Climate Commitments",
+    });
+  });
+
+  it("leaves out meetings before today, narrows by company, and pages", async () => {
+    const later = await value(loadUpcomingItems(db, report, "2026-03-01", 1));
+    expect(later.rows.map((r) => [r.ticker, r.number])).toEqual([
+      ["BRK-B", "2"],
+      ["BRK-B", "4"],
+    ]);
+    expect(later.total).toBe(2);
+    const brk = await value(
+      loadUpcomingItems(
+        db,
+        { companies: ["BRK-B"], keywords: ["Election"] },
+        "2026-01-01",
+        1,
+      ),
+    );
+    expect(brk.rows.map((r) => [r.ticker, r.number])).toEqual([["BRK-B", "1"]]);
+    expect(await value(loadUpcomingItems(db, report, "2026-01-01", 2))).toEqual(
+      { rows: [], total: 4 },
+    );
+  });
+
+  it("narrows upcoming meetings to companies", async () => {
+    const r = await value(loadBallot(db, "2026-01-01", 1, ["AAPL"]));
+    expect(r.total).toBe(1);
+    expect(r.rows.map((m) => m.ticker)).toEqual(["AAPL"]);
+    expect((await value(loadBallot(db, "2026-01-01", 1))).total).toBe(4);
+  });
+
+  it("lists every published company by name, as Explore does", async () => {
+    const cos = await value(loadCompanies(db));
+    expect(cos.map((c) => c.ticker)).toEqual(["AAPL", "BRK-B", "COST", "FIXT"]);
+    expect(cos).toEqual((await value(loadExplore(db, none))).companies);
   });
 });
