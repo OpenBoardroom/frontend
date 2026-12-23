@@ -226,7 +226,8 @@ for (const js of [true, false]) {
     }) => {
       await page.goto("/ballot");
       const bar = page.getByRole("searchbox", { name: LABEL });
-      await expect(bar).toHaveAttribute("placeholder", `${LABEL}…`);
+      // The bar is too narrow for the full label, which stays its accessible name.
+      await expect(bar).toHaveAttribute("placeholder", "Search");
       await bar.fill("Costs");
       await bar.press("Enter");
       await expect(page).toHaveURL(/\/explore\?keyword=Costs$/);
