@@ -58,7 +58,8 @@ export function SiteHeader() {
               id="site-search"
               name="q"
               type="search"
-              placeholder={`${SEARCH_LABEL}…`}
+              // Too narrow for the full label, which the hidden <label> keeps.
+              placeholder="Search"
               maxLength={200}
             />
           </form>
