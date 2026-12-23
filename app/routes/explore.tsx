@@ -3,14 +3,7 @@ import { CompanyList } from "~/components/CompanyList";
 import { ExploreFilters } from "~/components/ExploreFilters";
 import { Unavailable } from "~/components/Unavailable";
 import { formatDate, newYorkToday } from "~/lib/ballot";
-import {
-  addKeyword,
-  addMatch,
-  exactMatch,
-  exploreHref,
-  KEYWORDS_MAX,
-  parseExplore,
-} from "~/lib/explore";
+import { exploreHref, parseExplore, resolveQuery } from "~/lib/explore";
 import { canonicalUrl, searchQuery } from "~/lib/site";
 import {
   type ItemHit,
@@ -25,9 +18,6 @@ import type { Route } from "./+types/explore";
 const NO_STORE = pageHeaders(false);
 /** Companies the default listing shows (spec 2026-12-18 §5). */
 const COMPANY_LIMIT = 50;
-
-/** Shorter text would match nearly every title. */
-const MIN_SEARCH = 2;
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
@@ -52,32 +42,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     companies: asked.companies.filter((c) => known.has(c)),
   };
 
-  let keywordsFull = false;
-  if (q) {
-    // An exact company, filing type, or status adds that tag; other text a
-    // keyword tag. Either way the typed text leaves the address.
-    const match = exactMatch(q, result.value.companies);
-    const next = match ? addMatch(filters, match) : addKeyword(filters, q);
-    const typed = q.trim().toLowerCase().replace(/\s+/g, " ");
-    const repeat = filters.keywords.some((k) => k.toLowerCase() === typed);
-    // A new keyword past the limit stays on the page with a message; a
-    // repeat is already visible as a tag, so it just drops.
-    keywordsFull =
-      !match &&
-      next === filters &&
-      !repeat &&
-      Array.from(q.trim()).length >= MIN_SEARCH &&
-      filters.keywords.length >= KEYWORDS_MAX;
-    if (
-      !keywordsFull &&
-      (next !== filters || Array.from(q.trim()).length >= MIN_SEARCH)
-    ) {
-      throw redirect(exploreHref(next), { status: 302, headers: NO_STORE });
-    }
+  const resolved = resolveQuery(filters, q, result.value.companies);
+  if (resolved.redirect) {
+    throw redirect(exploreHref(resolved.redirect), {
+      status: 302,
+      headers: NO_STORE,
+    });
   }
   // Left here: too-short text, or a keyword past the limit. Both say so,
   // uncached, and show the page as is.
-  const tooShort = Boolean(q) && !keywordsFull;
+  const { tooShort, keywordsFull } = resolved;
   const headers = q ? NO_STORE : pageHeaders(true);
 
   const base = {

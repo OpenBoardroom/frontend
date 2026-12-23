@@ -1,4 +1,4 @@
-import type { ExploreFilters, Status } from "~/server/ballot";
+import type { BallotFilters, ExploreFilters, Status } from "~/server/ballot";
 
 export type { Status };
 
@@ -75,16 +75,21 @@ export function addKeyword(f: ExploreFilters, text: string): ExploreFilters {
   return { ...f, keywords: [...f.keywords, k] };
 }
 
-/**
- * The filters in an Explore address. The address is untrusted, so anything
- * unrecognized is dropped rather than passed on.
- */
-export function parseExplore(url: URL): ExploreFilters {
+function parseCompanies(url: URL): string[] {
   const companies: string[] = [];
   for (const raw of url.searchParams.getAll("company")) {
     const t = raw.trim().toUpperCase();
     if (TICKER.test(t) && !companies.includes(t)) companies.push(t);
   }
+  return companies;
+}
+
+/**
+ * The filters in an Explore address. The address is untrusted, so anything
+ * unrecognized is dropped rather than passed on.
+ */
+export function parseExplore(url: URL): ExploreFilters {
+  const companies = parseCompanies(url);
   const forms: Form[] = [];
   for (const raw of url.searchParams.getAll("form")) {
     const f = formOf(raw);
@@ -113,6 +118,28 @@ export function exploreHref(f: ExploreFilters): string {
   return qs ? `/explore?${qs}` : "/explore";
 }
 
+/** The filters in a Ballot address: companies and keywords; the rest is dropped. */
+export function parseBallot(url: URL): BallotFilters {
+  let f = asSearch({ companies: parseCompanies(url), keywords: [] });
+  for (const raw of url.searchParams.getAll("keyword")) f = addKeyword(f, raw);
+  return { companies: f.companies, keywords: f.keywords };
+}
+
+/** The Ballot address for a set of filters and a page; page 1 is left out. */
+export function ballotHref(f: BallotFilters, page = 1): string {
+  const p = new URLSearchParams();
+  for (const c of f.companies) p.append("company", c);
+  for (const k of f.keywords) p.append("keyword", k);
+  if (page > 1) p.set("page", String(page));
+  const qs = p.toString();
+  return qs ? `/ballot?${qs}` : "/ballot";
+}
+
+/** Ballot's filters in the shape the shared search box works on. */
+export function asSearch(f: BallotFilters): ExploreFilters {
+  return { ...f, forms: [], statuses: [], sort: "latest" };
+}
+
 export type QueryMatch =
   | { kind: "company"; ticker: string }
   | { kind: "form"; form: Form }
@@ -139,13 +166,18 @@ function companyTests(text: string): ((c: Company) => boolean)[] {
  * suggestion list is where partial text finds a company. A name two tickers
  * share goes to the shorter ticker, then the earlier one alphabetically.
  */
-export function exactMatch(q: string, companies: Company[]): QueryMatch | null {
+export function exactMatch(
+  q: string,
+  companies: Company[],
+  kinds: readonly SuggestionKind[] = ALL_KINDS,
+): QueryMatch | null {
   const text = normalize(q);
   if (!text) return null;
-  const form = formOf(text);
+  const form = kinds.includes("form") ? formOf(text) : null;
   if (form) return { kind: "form", form };
-  const status = statusOf(text);
+  const status = kinds.includes("status") ? statusOf(text) : null;
   if (status) return { kind: "status", status };
+  if (!kinds.includes("company")) return null;
   for (const test of [
     (c: Company) => c.ticker.toLowerCase() === text,
     (c: Company) => normalize(c.name) === text,
@@ -174,6 +206,13 @@ export type Suggestion =
   | { kind: "form"; form: Form }
   | { kind: "status"; status: Status };
 
+export type SuggestionKind = Suggestion["kind"];
+export const ALL_KINDS: readonly SuggestionKind[] = [
+  "form",
+  "status",
+  "company",
+];
+
 /**
  * Suggestions for partial search text, best first: filing types whose names
  * start with it, then statuses, then companies by exact ticker, ticker prefix,
@@ -183,6 +222,7 @@ export function suggestQuery(
   q: string,
   companies: Company[],
   limit = 8,
+  kinds: readonly SuggestionKind[] = ALL_KINDS,
 ): Suggestion[] {
   const text = q.trim().toLowerCase();
   if (!text) return [];
@@ -190,6 +230,7 @@ export function suggestQuery(
   const prefix = normalize(text);
   for (const [alias, form] of FORM_ALIASES) {
     if (
+      kinds.includes("form") &&
       alias.startsWith(prefix) &&
       !out.some((s) => s.kind === "form" && s.form === form)
     ) {
@@ -197,10 +238,12 @@ export function suggestQuery(
     }
   }
   for (const status of STATUSES) {
-    if (status.startsWith(prefix)) out.push({ kind: "status", status });
+    if (kinds.includes("status") && status.startsWith(prefix)) {
+      out.push({ kind: "status", status });
+    }
   }
   const seen = new Set<string>();
-  for (const test of companyTests(text)) {
+  for (const test of kinds.includes("company") ? companyTests(text) : []) {
     for (const c of companies.filter(test).sort(byTicker)) {
       if (seen.has(c.ticker)) continue;
       seen.add(c.ticker);
@@ -220,4 +263,39 @@ export function addMatch(f: ExploreFilters, m: QueryMatch): ExploreFilters {
     case "status":
       return { ...f, statuses: [...new Set([...f.statuses, m.status])] };
   }
+}
+
+/** Shorter search text would match nearly every title. */
+const MIN_SEARCH = 2;
+
+export type Resolved =
+  | { redirect: ExploreFilters }
+  | { redirect: null; keywordsFull: boolean; tooShort: boolean };
+
+/**
+ * What a page does with typed search text. An exact company, filing type, or
+ * status (of the allowed kinds) adds that tag; other text a keyword tag.
+ * Either way the page redirects so the typed text leaves the address. It
+ * stays, saying why, on text too short to search or a keyword past the limit;
+ * a repeated keyword is already a tag, so it just redirects.
+ */
+export function resolveQuery(
+  filters: ExploreFilters,
+  q: string,
+  companies: Company[],
+  kinds: readonly SuggestionKind[] = ALL_KINDS,
+): Resolved {
+  if (!q) return { redirect: null, keywordsFull: false, tooShort: false };
+  const match = exactMatch(q, companies, kinds);
+  const next = match ? addMatch(filters, match) : addKeyword(filters, q);
+  const long = Array.from(q.trim()).length >= MIN_SEARCH;
+  const repeat = filters.keywords.some((k) => k.toLowerCase() === normalize(q));
+  const keywordsFull =
+    !match &&
+    next === filters &&
+    !repeat &&
+    long &&
+    filters.keywords.length >= KEYWORDS_MAX;
+  if (!keywordsFull && (next !== filters || long)) return { redirect: next };
+  return { redirect: null, keywordsFull, tooShort: !keywordsFull };
 }

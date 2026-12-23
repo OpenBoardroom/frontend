@@ -47,6 +47,9 @@ export async function withDb<T, D = DB>(
 /** Where a proposal stands: withdrawn, vote ahead, vote held but unreported, or reported. */
 export type Status = "withdrawn" | "active" | "pending" | "closed";
 
+/** Ballot's filters: no status or filing type, since every meeting is upcoming. */
+export type BallotFilters = { companies: string[]; keywords: string[] };
+
 export type ExploreFilters = {
   companies: string[];
   forms: ("proxy" | "results")[];
