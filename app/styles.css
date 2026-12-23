@@ -19,6 +19,7 @@
   --ob-inst-3: #c4a1a1;
   --ob-note: #8a6d3b;
   --ob-brand: #f27072;
+  --ob-success: #3d6b2f; /* 6.3:1 on white */
   color-scheme: light;
 }
 
@@ -292,8 +293,13 @@ main {
   color: var(--ob-muted);
 }
 
+/* Brown on hover, like the Corrections? flag. */
 .ob .copy-link a:hover {
-  color: var(--ob-text);
+  color: var(--ob-link);
+}
+
+.ob .copy-done {
+  color: var(--ob-success);
 }
 
 .ob summary {

@@ -367,8 +367,15 @@ for (const js of [true, false]) {
         return;
       }
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      // Brown on hover, like the Corrections? flag.
+      await link.hover();
+      await expect(link).toHaveCSS("color", "rgb(122, 59, 59)");
       await link.click();
       await expect(page.getByText("Link copied")).toBeVisible();
+      await expect(page.getByText("Link copied")).toHaveCSS(
+        "color",
+        "rgb(61, 107, 47)",
+      );
       // Copying doesn't navigate, and doesn't open the card.
       await expect(page).toHaveURL("/company/COST");
       await expect(

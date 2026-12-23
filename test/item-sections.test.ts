@@ -261,6 +261,26 @@ describe("ExampleList", () => {
     }
   });
 
+  it("lays each example out as the live card, with a copy link to its anchor", () => {
+    const out = html(createElement(ExampleList));
+    const cards = out.split('<div class="item-card" id="').slice(1);
+    expect(cards).toHaveLength(3);
+    expect(out).not.toContain('<details class="item" id=');
+    for (const c of cards) {
+      const id = c.slice(0, c.indexOf('"'));
+      const above = c.slice(0, c.indexOf('<details class="item">'));
+      expect(above).toContain('class="meta"');
+      expect(above).toMatch(
+        new RegExp(
+          `<a [^>]*href="/#${id}"[^>]*>.*Copy link to the example, Proposal \\d+, [A-Z][a-z]+ \\d+, \\d{4}</span></a>`,
+          "s",
+        ),
+      );
+      const summary = c.slice(c.indexOf("<summary"), c.indexOf("</summary>"));
+      expect(summary).not.toContain("<a ");
+    }
+  });
+
   it("words the result share as the live pages do", () => {
     const out = html(createElement(ExampleList));
     expect(out).toContain("14.2% of votes for or against were for");

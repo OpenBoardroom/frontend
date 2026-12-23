@@ -58,7 +58,9 @@ export function CopyLink({ path, context }: { path: string; context: string }) {
         </svg>
         <span className="visually-hidden">Copy link to {context}</span>
       </a>
-      <span aria-live="polite">{copied ? "Link copied" : ""}</span>
+      <span className="copy-done" aria-live="polite">
+        {copied ? "Link copied" : ""}
+      </span>
     </span>
   );
 }

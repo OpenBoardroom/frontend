@@ -54,6 +54,23 @@ test("an example's Corrections? opens to how reports work, with no form", async 
   await expect(corrections.locator("form, select, textarea")).toHaveCount(0);
 });
 
+test("an example's copy-link icon copies its anchor on the home page", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  const card = page.locator(".item-card").first();
+  const id = await card.getAttribute("id");
+  await card.getByRole("link", { name: /^Copy link to the example,/ }).click();
+  await expect(card.getByText("Link copied")).toBeVisible();
+  await expect(card.locator("details.item")).not.toHaveAttribute("open");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    `${baseURL}/#${id}`,
+  );
+});
+
 test("commit messages render as text", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(HOSTILE_MESSAGE)).toBeVisible();

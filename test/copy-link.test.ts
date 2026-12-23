@@ -15,7 +15,8 @@ describe("CopyLink", () => {
       /<a [^>]*href="\/company\/FIXT\/2099-06-01\/2"[^>]*>.*Copy link to Proposal 2, June 1, 2099<\/span><\/a>/s,
     );
     // The live region exists from the start, so its later text is announced.
-    expect(out).toContain('aria-live="polite"');
+    // Styled as a success message once it has text.
+    expect(out).toContain('<span class="copy-done" aria-live="polite">');
     expect(out).not.toContain("Link copied");
   });
 });
