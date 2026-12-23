@@ -589,6 +589,19 @@ main {
     flex-basis: 100%;
   }
 
+  .ob .list-card {
+    flex-wrap: wrap;
+  }
+
+  .ob .list-card .main {
+    flex-basis: calc(100% - 30px);
+  }
+
+  .ob .list-card .side {
+    order: 3;
+    flex-basis: 100%;
+  }
+
   .ob .row,
   .ob .dist,
   .ob .sides {
@@ -856,8 +869,68 @@ main {
 .record .ballot-list li,
 .record .explore-list li,
 .record .title-list li {
-  padding: 8px 0;
-  border-top: 1px solid var(--ob-border);
+  padding: 4px 0;
+}
+
+/* Listing cards (companies, meetings, proposals), drawn like item cards. */
+.ob .list-card {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--ob-border);
+  border-radius: 8px;
+  background: var(--ob-surface);
+}
+
+.ob .list-card:hover {
+  border-color: var(--ob-link);
+}
+
+.ob .list-card .meta,
+.ob .list-card .sum,
+.ob .list-card .side {
+  margin: 0;
+}
+
+.ob .list-card .ttl {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.ob .list-card .ttl .date {
+  font-weight: 400;
+}
+
+.ob .list-card-link {
+  color: var(--ob-text);
+  text-decoration: none;
+}
+
+/* The link covers the card, so a click anywhere opens it. */
+.ob .list-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+
+.ob .list-card-link:focus-visible {
+  outline: none;
+}
+
+.ob .list-card:has(.list-card-link:focus-visible) {
+  outline: 2px solid var(--ob-link);
+  outline-offset: 2px;
+}
+
+.ob .list-card .side {
+  flex: 1.3;
+  font-size: 11px;
+  color: var(--ob-muted);
 }
 
 .record .corrections.log li {
