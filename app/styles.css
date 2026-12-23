@@ -246,11 +246,54 @@ main {
 }
 
 .ob details.item,
-.ob .item.open {
+.ob .item.open,
+.ob .item-card {
   border: 1px solid var(--ob-border);
   border-radius: 8px;
   margin-bottom: 10px;
   background: var(--ob-surface);
+}
+
+/* The company page's card: the wrapper draws the box, so the meta row can sit
+   above <summary> (no interactive content inside it). */
+.ob .item-card > details.item {
+  border: 0;
+  margin: 0;
+  background: none;
+}
+
+.ob .item-card > .meta-row {
+  padding: 12px 14px 0;
+}
+
+.ob .item-card > details.item > summary {
+  padding-top: 2px;
+}
+
+.ob .meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ob .copy-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ob-muted);
+}
+
+.ob .copy-link a {
+  display: inline-flex;
+  padding: 3px;
+  font-size: 14px;
+  border-radius: 4px;
+  color: var(--ob-muted);
+}
+
+.ob .copy-link a:hover {
+  color: var(--ob-text);
 }
 
 .ob summary {

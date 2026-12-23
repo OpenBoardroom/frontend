@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cardResult, effectLabel, formatDate, typeLabel } from "~/lib/ballot";
 import type { ItemPage } from "~/server/ballot";
+import { CopyLink } from "./CopyLink";
 import { ItemDiscussion } from "./ItemDiscussion";
 import { ItemFacts } from "./ItemFacts";
 import { CorrectionsLink } from "./ReportForm";
@@ -14,6 +15,10 @@ import { VoteBar } from "./VoteBar";
  * (a heading inside <summary> loses it). Every card ends with "Corrections?":
  * the open card shows `report`, the item page's reader-report section; a
  * closed one links to that section on the item's page.
+ *
+ * The meta line carries a copy-link icon. On the closed card it sits above
+ * <summary>, in a wrapper that draws the card's border, because axe forbids
+ * interactive content inside <summary>.
  */
 export function ItemCard({
   page,
@@ -40,13 +45,19 @@ export function ItemCard({
   // recur every year ("Ratification of Auditor"); proposal and date don't.
   const closedContext = `Proposal ${item.number}, ${formatDate(meeting.date, "long")}`;
   const context = open ? undefined : closedContext;
+  const meta = (
+    <div className="meta-row">
+      <p className="meta">
+        {page.companyName} · {formatDate(meeting.date, "long")} · Proposal{" "}
+        {item.number}
+      </p>
+      <CopyLink path={path} context={closedContext} />
+    </div>
+  );
   const head = (
     <>
       <div className="main">
-        <p className="meta">
-          {page.companyName} · {formatDate(meeting.date, "long")} · Proposal{" "}
-          {item.number}
-        </p>
+        {open ? meta : null}
         {open ? <h1>{title}</h1> : <h3>{title}</h3>}
         {ask ? <p className="sum">{ask}</p> : null}
       </div>
@@ -98,14 +109,17 @@ export function ItemCard({
     );
   }
   return (
-    <details className="item">
-      <summary>
-        {head}
-        <span className="chev" aria-hidden="true">
-          ›
-        </span>
-      </summary>
-      {body}
-    </details>
+    <div className="item-card">
+      {meta}
+      <details className="item">
+        <summary>
+          {head}
+          <span className="chev" aria-hidden="true">
+            ›
+          </span>
+        </summary>
+        {body}
+      </details>
+    </div>
   );
 }
