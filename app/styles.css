@@ -866,10 +866,16 @@ main {
   padding: 16px;
 }
 
+.ob .ballot-list,
+.ob .explore-list,
+.ob .title-list {
+  margin-top: 12px;
+}
+
 .record .ballot-list li,
 .record .explore-list li,
 .record .title-list li {
-  padding: 4px 0;
+  margin-bottom: 10px;
 }
 
 /* Listing cards (companies, meetings, proposals), drawn like item cards. */

@@ -42,17 +42,30 @@ for (const js of [true, false]) {
         page.getByRole("heading", { level: 1, name: "Explore" }),
       ).toBeVisible();
       await expect(rows(page)).toHaveCount(4);
-      await expect(rows(page).nth(0)).toContainText(
-        /^Proxy filed Apr 1, 2099 · Fixture Upcoming \(FIXT\) · 2099 annual meeting · 2 items$/,
+      // Each card: ticker and meeting, name, items, and the latest filing.
+      const card = (i: number) => rows(page).nth(i);
+      await expect(card(0).locator(".meta")).toHaveText(
+        "FIXT · 2099 annual meeting",
       );
-      await expect(rows(page).nth(1)).toContainText(
-        /^Results filed May 8(, 2026)? · Berkshire Hathaway \(BRK-B\)/,
+      await expect(card(0).locator(".ttl")).toHaveText("Fixture Upcoming");
+      await expect(card(0).locator(".sum")).toHaveText("2 items");
+      await expect(card(0).locator(".side")).toHaveText(
+        "Proxy filed Apr 1, 2099",
       );
-      await expect(rows(page).nth(2)).toContainText(
-        /^Results amended Mar 3(, 2026)? · Apple \(AAPL\)/,
+      await expect(card(1).locator(".side")).toHaveText(
+        /^Results filed May 8(, 2026)?$/,
       );
-      await expect(rows(page).nth(3)).toContainText(
-        /^Results filed Jan 16(, 2026)? · Costco Wholesale \(COST\) · 2026 annual meeting · 4 items$/,
+      await expect(card(1).locator(".ttl")).toHaveText("Berkshire Hathaway");
+      await expect(card(2).locator(".side")).toHaveText(
+        /^Results amended Mar 3(, 2026)?$/,
+      );
+      await expect(card(2).locator(".ttl")).toHaveText("Apple");
+      await expect(card(3).locator(".meta")).toHaveText(
+        "COST · 2026 annual meeting",
+      );
+      await expect(card(3).locator(".sum")).toHaveText("4 items");
+      await expect(card(3).locator(".side")).toHaveText(
+        /^Results filed Jan 16(, 2026)?$/,
       );
       await expect(
         rows(page).nth(3).getByRole("link", { name: "Costco Wholesale" }),
@@ -351,10 +364,10 @@ for (const js of [true, false]) {
       page,
     }) => {
       await page.goto("/explore");
-      await expect(rows(page).filter({ hasText: "(AAPL)" })).toContainText(
+      await expect(rows(page).filter({ hasText: "AAPL ·" })).toContainText(
         "Results amended",
       );
-      await expect(rows(page).filter({ hasText: "(BRK-B)" })).toContainText(
+      await expect(rows(page).filter({ hasText: "BRK-B ·" })).toContainText(
         "Results filed",
       );
     });
@@ -363,7 +376,7 @@ for (const js of [true, false]) {
       await page.goto("/explore?company=NOPE&form=bogus&sort=weird");
       await expect(rows(page)).toHaveCount(4);
       await expect(page.locator(".tag-company, .tag-form")).toHaveCount(0);
-      await expect(rows(page).first()).toContainText("(FIXT)");
+      await expect(rows(page).first()).toContainText("FIXT ·");
     });
 
     test("passes axe at 360 and 1280 pixels", async ({ page }) => {
