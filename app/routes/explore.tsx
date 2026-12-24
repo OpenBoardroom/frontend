@@ -7,6 +7,7 @@ import { newYorkToday } from "~/lib/ballot";
 import {
   EXPLORE_SEARCH,
   exploreHref,
+  filtersTitle,
   parseExplore,
   resolveQuery,
 } from "~/lib/explore";
@@ -99,9 +100,15 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
   return loaderHeaders;
 }
 
-export function meta(_: Route.MetaArgs) {
+export function meta({ data }: Route.MetaArgs) {
+  // The tags in the title, so filtered pages differ in tabs and history.
+  const tags = data && !data.unavailable ? filtersTitle(data.filters) : "";
   return [
-    { title: "Explore · OpenBoardroom" },
+    {
+      title: tags
+        ? `Explore: ${tags} · OpenBoardroom`
+        : "Explore · OpenBoardroom",
+    },
     {
       name: "description",
       content:

@@ -9,6 +9,7 @@ import {
   asSearch,
   BALLOT_SEARCH,
   ballotHref,
+  filtersTitle,
   parseBallot,
   resolveQuery,
 } from "~/lib/explore";
@@ -76,11 +77,15 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const q = searchQuery(url);
   // One client for every read; a redirect thrown inside still closes it.
   return withDb(context.get(cloudflareContext), async (db) => {
-    const known = await loadCompanies(db);
-    if (!known.ok) return unavailable(page);
-    const companies = known.value;
-    // A company tag that names no published company is dropped, not shown.
     const parsed = parseBallot(url);
+    const known = await loadCompanies(db);
+    // Only company tags and typed text need the company list; without it the
+    // plain list still shows, with no suggestions, for this visit only.
+    if (!known.ok && (parsed.companies.length > 0 || q)) {
+      return unavailable(page);
+    }
+    const companies = known.ok ? known.value : [];
+    // A company tag that names no published company is dropped, not shown.
     const tagged = parsed.companies.flatMap((t) =>
       companies.filter((c) => c.ticker === t),
     );
@@ -143,7 +148,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       },
       // Text that stayed here (too short, or a keyword past the limit) says so
       // for this visit only.
-      { headers: q ? NO_STORE : pageHeaders(true) },
+      { headers: q || !known.ok ? NO_STORE : pageHeaders(true) },
     );
   });
 }
@@ -156,17 +161,19 @@ export function meta({ data }: Route.MetaArgs) {
   const page = data?.page ?? 1;
   const filters = data?.filters ?? NONE;
   const filtered = filters.companies.length + filters.keywords.length > 0;
-  // A filtered list's canonical is its first page: later pages shift daily.
+  const tags = filtersTitle(asSearch(filters));
+  // Spec 2026-12-23 (Ballot search): a filtered page's canonical leaves out
+  // the page; the unfiltered list keeps one per page.
   const canonical = canonicalUrl(
     filtered ? ballotHref(filters) : ballotHref(NONE, page),
   );
   return [
     // Each page's own title, so tabs, history and screen readers tell them apart.
     {
-      title:
-        page === 1
-          ? "Ballot · OpenBoardroom"
-          : `Ballot, page ${page} · OpenBoardroom`,
+      title: `${[
+        tags ? `Ballot: ${tags}` : "Ballot",
+        ...(page === 1 ? [] : [`page ${page}`]),
+      ].join(", ")} · OpenBoardroom`,
     },
     {
       name: "description",

@@ -33,7 +33,7 @@ vi.mock("../app/server/ballot", async (importOriginal) => {
   };
 });
 
-const { loader } = await import("../app/routes/explore");
+const { loader, meta } = await import("../app/routes/explore");
 
 type Loaded = {
   data: Record<string, unknown>;
@@ -109,5 +109,27 @@ describe("Explore loader", () => {
       expect(page(true)).toContain(note);
       expect(page(false)).not.toContain(note);
     });
+  });
+});
+
+describe("Explore titles", () => {
+  const title = (data: unknown) =>
+    (meta({ data } as never) as { title?: string }[]).find((m) => m.title)
+      ?.title;
+  it("names the tags, and is plain without any", () => {
+    expect(
+      title({
+        unavailable: false,
+        filters: {
+          companies: ["AAPL"],
+          forms: ["results"],
+          statuses: [],
+          keywords: [],
+          sort: "latest",
+        },
+      }),
+    ).toBe("Explore: AAPL, Results · OpenBoardroom");
+    expect(title(undefined)).toBe("Explore · OpenBoardroom");
+    expect(title({ unavailable: true })).toBe("Explore · OpenBoardroom");
   });
 });

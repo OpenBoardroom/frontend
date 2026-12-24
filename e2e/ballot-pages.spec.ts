@@ -701,6 +701,27 @@ for (const js of [true, false]) {
       await expect(page.locator(".tag-company")).toHaveText(/FIXT/);
     });
 
+    test("two quick additions both land, built on the one still loading", async ({
+      page,
+    }) => {
+      test.skip(!js, "in-place additions need JavaScript");
+      await page.goto("/ballot");
+      await ballotBox(page, js).waitFor();
+      // Hold Ballot's data back, so the second addition starts while the
+      // first is still loading and must build on where that one is heading.
+      await page.route(/\/ballot\.data/, async (route) => {
+        await new Promise((r) => setTimeout(r, 800));
+        await route.continue();
+      });
+      for (const text of ["fix", "app"]) {
+        await ballotBox(page, js).fill(text);
+        await ballotBox(page, js).press("ArrowDown");
+        await ballotBox(page, js).press("Enter");
+      }
+      await expect(page).toHaveURL(/\/ballot\?company=FIXT&company=AAPL$/);
+      await expect(page.locator(".tag-company")).toHaveCount(2);
+    });
+
     test("search results pass axe at 360 and 1280 pixels", async ({ page }) => {
       test.skip(!js, "axe needs JavaScript");
       for (const path of ["/ballot?keyword=Auditor", "/ballot?company=AAPL"]) {

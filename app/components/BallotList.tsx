@@ -19,16 +19,19 @@ export function BallotList({
       {rows.length === 0 && tagged.length > 0 ? (
         <>
           <p role="status">No upcoming meetings for these companies.</p>
-          <ul className="ballot-list">
+          <ul className="company-links">
             {tagged.map((c) => (
               <li key={c.ticker}>
-                <Link to={`/company/${c.ticker}`}>{c.name}</Link>
+                <Link to={`/company/${c.ticker}`}>
+                  {c.name}
+                  <span className="visually-hidden">, past votes</span>
+                </Link>
               </li>
             ))}
           </ul>
         </>
       ) : rows.length === 0 ? (
-        <p>No meetings are scheduled yet.</p>
+        <p role="status">No meetings are scheduled yet.</p>
       ) : (
         <ul className="ballot-list">
           {rows.map((r) => (

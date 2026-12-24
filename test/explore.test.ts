@@ -7,6 +7,7 @@ import {
   ballotHref,
   exactMatch,
   exploreHref,
+  filtersTitle,
   parseBallot,
   parseExplore,
   resolveQuery,
@@ -447,5 +448,20 @@ describe("BALLOT_SEARCH", () => {
       keywords: [],
       sort: "latest",
     });
+  });
+});
+
+describe("filtersTitle", () => {
+  it("names every tag in the order they show, keywords quoted", () => {
+    expect(
+      filtersTitle({
+        companies: ["AAPL", "BRK-B"],
+        forms: ["results"],
+        statuses: ["active"],
+        keywords: ["climate"],
+        sort: "az",
+      }),
+    ).toBe("AAPL, BRK-B, Results, Active, “climate”");
+    expect(filtersTitle(asSearch({ companies: [], keywords: [] }))).toBe("");
   });
 });

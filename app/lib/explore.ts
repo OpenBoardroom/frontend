@@ -301,6 +301,21 @@ export function resolveQuery(
   return { redirect: null, keywordsFull, tooShort: !keywordsFull };
 }
 
+const FORM_TITLE = { proxy: "Proxy", results: "Results" } as const;
+
+/**
+ * The tags as a page title names them, in the order they show: companies,
+ * filing types, statuses, then keywords in quotes. Empty without tags.
+ */
+export function filtersTitle(f: ExploreFilters): string {
+  return [
+    ...f.companies,
+    ...f.forms.map((form) => FORM_TITLE[form]),
+    ...f.statuses.map((st) => STATUS_NAME[st]),
+    ...f.keywords.map((k) => `“${k}”`),
+  ].join(", ");
+}
+
 /** How a page sets up the shared search box (components/SearchFilters). */
 export type SearchConfig = {
   /** Where the plain form submits, and the page in-flight tags belong to. */

@@ -11,7 +11,8 @@ const html = (el: React.ReactElement) =>
 
 it("says no meetings are scheduled, and still links Explore, when the list is empty", () => {
   const out = html(createElement(BallotList, { rows: [] }));
-  expect(out).toContain("No meetings are scheduled yet.");
+  // Announced like the filtered empty state, so the two read the same way.
+  expect(out).toContain('<p role="status">No meetings are scheduled yet.</p>');
   expect(out).toContain("Most S&amp;P 500 companies file in March and April.");
   expect(out).toContain('href="/explore"');
   expect(out).toContain(">Browse companies in Explore</a>");
@@ -25,7 +26,12 @@ it("says a tagged company has no upcoming meeting, and links its page", () => {
     }),
   );
   expect(out).toContain("No upcoming meetings for these companies.");
-  expect(out).toMatch(/<a href="\/company\/AAPL"[^>]*>Apple<\/a>/);
+  // Its own list, and a link name that says where it leads.
+  expect(out).toContain('<ul class="company-links">');
+  expect(out).not.toContain("ballot-list");
+  expect(out).toMatch(
+    /<a href="\/company\/AAPL"[^>]*>Apple<span class="visually-hidden">, past votes<\/span><\/a>/,
+  );
   expect(out).not.toContain("No meetings are scheduled yet.");
 });
 
