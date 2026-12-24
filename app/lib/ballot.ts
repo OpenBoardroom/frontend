@@ -286,17 +286,21 @@ export function filingLabel(
       ? "Results amended"
       : "Results filed"
     : "Proxy filed";
+  return { text: `${verb} ${filingDate(at, now)}`, at };
+}
+
+/** A filing's New York date, "Mar 3", with the year when it isn't this year's. */
+function filingDate(at: Date, now: Date): string {
   const year = (d: Date) =>
     new Intl.DateTimeFormat("en-US", { timeZone: NY, year: "numeric" }).format(
       d,
     );
-  const date = new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone: NY,
     month: "short",
     day: "numeric",
     ...(year(at) === year(now) ? {} : { year: "numeric" }),
   }).format(at);
-  return { text: `${verb} ${date}`, at };
 }
 
 /** "2026-01-15" as "January 15, 2026" (`long`) or "Jan 15" (`short`). Dates carry no time zone. */
@@ -423,4 +427,12 @@ export function cardResult(
     text: [outcome ?? "Outcome not stated", pct].filter(Boolean).join(" · "),
     share,
   };
+}
+
+/** A meeting's "Proxy filed …" line, worded as Explore's labels; null without a date. */
+export function proxyLabel(
+  at: Date | null,
+  now: Date = new Date(),
+): string | null {
+  return at ? `Proxy filed ${filingDate(at, now)}` : null;
 }
