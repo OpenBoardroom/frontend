@@ -865,6 +865,13 @@ main {
   margin-bottom: 10px;
 }
 
+/* Ballot's "no upcoming meetings" company links: plain links, not cards. */
+.ob .company-links {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 12px;
+}
+
 /* Listing cards (companies, meetings, proposals), drawn like item cards. */
 .ob .list-card {
   position: relative;

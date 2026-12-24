@@ -114,6 +114,22 @@ describe("Ballot page titles", () => {
     expect(title(1)).toBe("Ballot · OpenBoardroom");
     expect(title(2)).toBe("Ballot, page 2 · OpenBoardroom");
   });
+
+  it("names the tags, so filtered pages differ in tabs and history", () => {
+    const filtered = (page: number) =>
+      (
+        meta({
+          data: {
+            rows: [],
+            page,
+            pages: 3,
+            filters: { companies: ["AAPL"], keywords: ["climate"] },
+          },
+        } as never) as { title?: string }[]
+      ).find((m) => m.title)?.title;
+    expect(filtered(1)).toBe("Ballot: AAPL, “climate” · OpenBoardroom");
+    expect(filtered(2)).toBe("Ballot: AAPL, “climate”, page 2 · OpenBoardroom");
+  });
 });
 
 describe("Ballot search (spec 2026-12-23)", () => {
@@ -199,14 +215,34 @@ describe("Ballot search (spec 2026-12-23)", () => {
   });
 
   it.each([
-    ["the company list", () => loadCompanies],
-    ["the proposal search", () => loadUpcomingItems],
-  ])("is unavailable, uncached, when %s fails", async (_n, which) => {
+    [
+      "the company list, with a company tag",
+      () => loadCompanies,
+      "/ballot?company=AAPL",
+    ],
+    [
+      "the company list, with typed text",
+      () => loadCompanies,
+      "/ballot?q=apple",
+    ],
+    ["the proposal search", () => loadUpcomingItems, "/ballot?keyword=report"],
+  ])("is unavailable, uncached, when %s fails", async (_n, which, path) => {
     which().mockResolvedValue({ ok: false, reason: "unavailable" });
-    const r = (await load("/ballot?keyword=report")) as Loaded;
+    const r = (await load(path)) as Loaded;
     expect(r.init?.status).toBe(503);
     expect(r.init?.headers?.["Cache-Control"]).toBe("no-store");
   });
+
+  it.each(["/ballot", "/ballot?keyword=report"])(
+    "still lists %s, uncached and without suggestions, when only the company list fails",
+    async (path) => {
+      loadCompanies.mockResolvedValue({ ok: false, reason: "unavailable" });
+      const r = (await load(path)) as Loaded;
+      expect(r.init?.status).toBeUndefined();
+      expect(r.data.companies).toEqual([]);
+      expect(r.init?.headers?.["Cache-Control"]).toBe("no-store");
+    },
+  );
 
   it("gives a filtered page its own canonical address, without the page", () => {
     const tags = (
