@@ -45,7 +45,7 @@ it("draws each meeting as a card: ticker and kind, name and date, items, proxy d
           meetingDate: "2099-06-01",
           kind: "annual",
           itemCount: 2,
-          proxyFiledAt: new Date("2099-04-01T12:00:00Z"),
+          proxyLabel: "Proxy filed Apr 1, 2099",
         },
         {
           ticker: "ONE",
@@ -53,7 +53,7 @@ it("draws each meeting as a card: ticker and kind, name and date, items, proxy d
           meetingDate: "2099-06-02",
           kind: "special",
           itemCount: 1,
-          proxyFiledAt: null,
+          proxyLabel: null,
         },
       ],
     }),

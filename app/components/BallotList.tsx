@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { ListCard } from "~/components/ListCard";
-import { filingLabel, formatDate, kindLabel } from "~/lib/ballot";
+import { formatDate, kindLabel } from "~/lib/ballot";
 import type { BallotRow } from "~/server/ballot";
 
 /**
@@ -48,16 +48,7 @@ export function BallotList({
                   </>
                 }
                 sum={`${r.itemCount} ${r.itemCount === 1 ? "item" : "items"}`}
-                side={
-                  filingLabel(
-                    {
-                      proxy_filed_at: r.proxyFiledAt,
-                      results_filed_at: null,
-                      results_amended: null,
-                    },
-                    ["proxy"],
-                  )?.text
-                }
+                side={r.proxyLabel}
               />
             </li>
           ))}

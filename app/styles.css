@@ -589,19 +589,6 @@ main {
     flex-basis: 100%;
   }
 
-  .ob .list-card {
-    flex-wrap: wrap;
-  }
-
-  .ob .list-card .main {
-    flex-basis: calc(100% - 30px);
-  }
-
-  .ob .list-card .side {
-    order: 3;
-    flex-basis: 100%;
-  }
-
   .ob .row,
   .ob .dist,
   .ob .sides {
@@ -947,6 +934,19 @@ main {
   flex: 1.3;
   font-size: 11px;
   color: var(--ob-muted);
+}
+
+/* After the wide rule, so the full basis wins on phones (the general .ob .main
+   rule above already narrows the title column). */
+@media (max-width: 640px) {
+  .ob .list-card {
+    flex-wrap: wrap;
+  }
+
+  .ob .list-card .side {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
 
 .record .corrections.log li {

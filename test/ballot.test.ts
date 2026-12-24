@@ -15,6 +15,7 @@ import {
   kindLabel,
   newYorkToday,
   proposerLine,
+  proxyLabel,
   recommendationLabel,
   resultLine,
   sameWording,
@@ -624,5 +625,18 @@ describe("cardResult follows itemStatus", () => {
     const st = itemStatus(status, results.length > 0, date, T);
     const { text } = cardResult(status, [...results], date, T);
     expect(lineFits(st, text), `${st}: ${text}`).toBe(true);
+  });
+});
+
+describe("proxyLabel", () => {
+  test("words a proxy date as Explore does, and nothing without one", () => {
+    const now = new Date("2026-12-04T12:00:00Z");
+    expect(proxyLabel(new Date("2099-04-01T12:00:00Z"), now)).toBe(
+      "Proxy filed Apr 1, 2099",
+    );
+    expect(proxyLabel(new Date("2026-03-10T12:00:00Z"), now)).toBe(
+      "Proxy filed Mar 10",
+    );
+    expect(proxyLabel(null, now)).toBeNull();
   });
 });
