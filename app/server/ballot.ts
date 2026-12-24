@@ -129,6 +129,7 @@ export type BallotRow = {
   meetingDate: string;
   kind: string;
   itemCount: number;
+  proxyFiledAt: Date | null;
 };
 
 export type CorrectionRow = ItemCorrection & {
@@ -419,6 +420,7 @@ export type ItemHit = {
   meetingDate: string;
   number: string;
   title: string;
+  withdrawn: boolean;
 };
 
 /** The most proposals one list shows. */
@@ -477,7 +479,14 @@ export function loadItems(
     let q = narrowItems(
       db
         .selectFrom("published_ballot_items")
-        .select(["ticker", "company_name", "number", "title", DATE.as("date")]),
+        .select([
+          "ticker",
+          "company_name",
+          "number",
+          "title",
+          "status",
+          DATE.as("date"),
+        ]),
       f,
     );
     // Every item comes from a proxy, so only Results alone narrows.
@@ -506,6 +515,7 @@ export function loadItems(
         meetingDate: r.date,
         number: must(r.number),
         title: must(r.title),
+        withdrawn: r.status === "withdrawn",
       })),
       more: rows.length > ITEM_LIMIT,
     };
@@ -540,13 +550,14 @@ export function loadBallot(
       date: string;
       kind: string;
       item_count: string;
+      proxy_filed_at: Date | null;
     }>`
       select m.ticker, m.company_name, to_char(m.meeting_date, 'YYYY-MM-DD') as date,
-             m.kind, count(i.id) as item_count
+             m.kind, m.proxy_filed_at, count(i.id) as item_count
       from published_meetings m
       left join published_ballot_items i on i.meeting_id = m.id
       where m.meeting_date >= ${today}::date ${companyFilter}
-      group by m.id, m.ticker, m.company_name, m.meeting_date, m.kind
+      group by m.id, m.ticker, m.company_name, m.meeting_date, m.kind, m.proxy_filed_at
       order by m.meeting_date, m.ticker, m.id
       limit ${BALLOT_PAGE_SIZE} offset ${(page - 1) * BALLOT_PAGE_SIZE}`.execute(
       db,
@@ -560,6 +571,7 @@ export function loadBallot(
         meetingDate: r.date,
         kind: r.kind,
         itemCount: Number(r.item_count),
+        proxyFiledAt: r.proxy_filed_at,
       })),
     };
   });
@@ -662,7 +674,8 @@ export function loadCompanies(
   return query(db, companyList);
 }
 
-export type UpcomingHit = ItemHit & { withdrawn: boolean };
+/** Ballot's proposal hits: the same shape as Explore's. */
+export type UpcomingHit = ItemHit;
 
 /**
  * One page (from 1) of the proposals at meetings on or after `today` whose

@@ -13,6 +13,7 @@ const ROW = {
   meetingDate: "2026-05-02",
   number: "2",
   title: "Report on Political Contributions",
+  withdrawn: false,
 };
 
 describe("ProposalList", () => {
@@ -24,18 +25,21 @@ describe("ProposalList", () => {
     expect(out).toContain(">Proposals</h2>");
   });
 
-  it("marks a withdrawn proposal at the end of its meta line", () => {
+  it("draws a withdrawn proposal as a card marked on the side", () => {
     const out = html(
       createElement(ProposalList, {
         rows: [{ ...ROW, withdrawn: true }],
         empty: "",
       }),
     );
+    expect(out).toContain('class="list-card"');
     expect(out).toContain(
-      "Berkshire Hathaway · May 2, 2026 · Proposal 2 · Withdrawn",
+      '<p class="meta">Berkshire Hathaway · May 2, 2026 · Proposal 2</p>',
     );
-    expect(out).toContain('href="/company/BRK-B/2026-05-02/2"');
-    expect(out).toContain(">Report on Political Contributions</a>");
+    expect(out).toMatch(
+      /<a class="list-card-link" href="\/company\/BRK-B\/2026-05-02\/2"[^>]*>Report on Political Contributions<\/a>/,
+    );
+    expect(out).toContain('<p class="side">Withdrawn</p>');
   });
 
   it("leaves the mark off other proposals", () => {

@@ -715,3 +715,60 @@ for (const js of [true, false]) {
     });
   });
 }
+
+// Listing cards (spec 2026-12-23-list-cards): the whole card opens its page.
+for (const js of [true, false]) {
+  test.describe(`listing cards, JavaScript ${js ? "on" : "off"}`, () => {
+    test.use({ javaScriptEnabled: js });
+
+    for (const [what, path, side, to] of [
+      ["a company", "/explore", "Results amended", "/company/AAPL"],
+      ["a meeting", "/ballot", "Proxy filed Apr 1, 2099", "/company/FIXT"],
+      [
+        "a proposal",
+        "/explore?keyword=Report",
+        "Withdrawn",
+        "/company/BRK-B/2026-05-02/2",
+      ],
+    ] as const) {
+      test(`clicking ${what} card's side text opens its page`, async ({
+        page,
+      }) => {
+        await page.goto(path);
+        // The title's link covers the card, so Playwright's own click would
+        // refuse (the link intercepts it). Click where a reader would.
+        const box = await page
+          .locator(".list-card .side", { hasText: side })
+          .boundingBox();
+        if (!box) throw new Error(`no side text "${side}"`);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await expect(page).toHaveURL(new RegExp(`${to}$`));
+      });
+    }
+
+    test("a card's border turns brown on hover", async ({ page }) => {
+      await page.goto("/ballot");
+      const c = page.locator(".list-card").first();
+      await c.hover();
+      await expect(c).toHaveCSS("border-top-color", "rgb(122, 59, 59)");
+    });
+
+    test("cards pass axe and fit at 360 and 1280 pixels", async ({ page }) => {
+      test.skip(!js, "axe needs JavaScript");
+      for (const path of [
+        "/explore",
+        "/explore?keyword=Report",
+        "/ballot",
+        "/ballot?keyword=Auditor",
+      ]) {
+        for (const width of [360, 1280]) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.goto(path);
+          const results = await new AxeBuilder({ page }).analyze();
+          expect(results.violations, `${path} at ${width}`).toEqual([]);
+          await noOverflow(page, width);
+        }
+      }
+    });
+  });
+}

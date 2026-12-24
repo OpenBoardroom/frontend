@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { formatDate, kindLabel } from "~/lib/ballot";
+import { ListCard } from "~/components/ListCard";
+import { filingLabel, formatDate, kindLabel } from "~/lib/ballot";
 import type { BallotRow } from "~/server/ballot";
 
 /**
@@ -32,10 +33,29 @@ export function BallotList({
         <ul className="ballot-list">
           {rows.map((r) => (
             <li key={`${r.ticker}-${r.meetingDate}-${r.kind}`}>
-              {formatDate(r.meetingDate, "long")} ·{" "}
-              <Link to={`/company/${r.ticker}`}>{r.name}</Link> ·{" "}
-              {kindLabel(r.kind)} · {r.itemCount}{" "}
-              {r.itemCount === 1 ? "item" : "items"}
+              <ListCard
+                to={`/company/${r.ticker}`}
+                meta={`${r.ticker} · ${kindLabel(r.kind)}`}
+                title={
+                  <>
+                    {r.name} ·{" "}
+                    <span className="date">
+                      {formatDate(r.meetingDate, "long")}
+                    </span>
+                  </>
+                }
+                sum={`${r.itemCount} ${r.itemCount === 1 ? "item" : "items"}`}
+                side={
+                  filingLabel(
+                    {
+                      proxy_filed_at: r.proxyFiledAt,
+                      results_filed_at: null,
+                      results_amended: null,
+                    },
+                    ["proxy"],
+                  )?.text
+                }
+              />
             </li>
           ))}
         </ul>
