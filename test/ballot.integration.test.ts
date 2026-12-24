@@ -428,11 +428,10 @@ describe.skipIf(!url)("ballot reads against the seed", () => {
     expect(cos).toEqual((await value(loadExplore(db, none))).companies);
   });
 
-  it("gives each upcoming meeting its proxy filing date", async () => {
+  it("words each upcoming meeting's proxy filing date", async () => {
     const { rows } = await value(loadBallot(db, "2026-12-04", 1));
-    expect(rows[0]?.proxyFiledAt?.toISOString()).toBe(
-      "2099-04-01T12:00:00.000Z",
-    );
+    // Worded on the server, so the page and its hydration agree.
+    expect(rows[0]?.proxyLabel).toBe("Proxy filed Apr 1, 2099");
   });
 
   it("marks Explore's withdrawn proposals", async () => {

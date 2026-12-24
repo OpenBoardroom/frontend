@@ -746,6 +746,18 @@ for (const js of [true, false]) {
       });
     }
 
+    test("on a phone the side text takes its own full-width line", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto("/explore");
+      // A full basis, not just a lucky wrap: the rule must outrank the wide one.
+      await expect(page.locator(".list-card .side").first()).toHaveCSS(
+        "flex-basis",
+        "100%",
+      );
+    });
+
     test("a card's border turns brown on hover", async ({ page }) => {
       await page.goto("/ballot");
       const c = page.locator(".list-card").first();

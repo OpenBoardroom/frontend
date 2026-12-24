@@ -8,6 +8,7 @@ import {
   displayName,
   filingLabel,
   type ItemText,
+  proxyLabel,
   type VoteResult,
 } from "../lib/ballot";
 import { titlePattern } from "../lib/explore";
@@ -129,7 +130,8 @@ export type BallotRow = {
   meetingDate: string;
   kind: string;
   itemCount: number;
-  proxyFiledAt: Date | null;
+  /** "Proxy filed …", worded here so the page and its hydration agree. */
+  proxyLabel: string | null;
 };
 
 export type CorrectionRow = ItemCorrection & {
@@ -571,7 +573,7 @@ export function loadBallot(
         meetingDate: r.date,
         kind: r.kind,
         itemCount: Number(r.item_count),
-        proxyFiledAt: r.proxy_filed_at,
+        proxyLabel: proxyLabel(r.proxy_filed_at),
       })),
     };
   });
